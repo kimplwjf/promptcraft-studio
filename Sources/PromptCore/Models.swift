@@ -1,0 +1,53 @@
+import Foundation
+
+public enum RewriteDisposition: String, Codable, Sendable {
+    case rewritten
+    case clarification
+    case unchanged
+}
+
+public struct Reference: Identifiable, Hashable, Codable, Sendable {
+    public let id: String
+    public let title: String
+    public let principle: String
+    public let application: String
+
+    public init(id: String, title: String, principle: String, application: String) {
+        self.id = id
+        self.title = title
+        self.principle = principle
+        self.application = application
+    }
+}
+
+public struct RewriteResult: Codable, Sendable, Equatable {
+    public let title: String
+    public let body: String
+    public let disposition: RewriteDisposition
+    public let references: [Reference]
+
+    public init(title: String, body: String, disposition: RewriteDisposition, references: [Reference] = []) {
+        self.title = title
+        self.body = body
+        self.disposition = disposition
+        self.references = references
+    }
+}
+
+public protocol PromptRewriter: Sendable {
+    func rewrite(_ input: String) async throws -> RewriteResult
+}
+
+public struct PromptHistoryItem: Identifiable, Codable, Sendable {
+    public let id: UUID
+    public let input: String
+    public let result: RewriteResult
+    public let createdAt: Date
+
+    public init(input: String, result: RewriteResult, createdAt: Date = .now) {
+        self.id = UUID()
+        self.input = input
+        self.result = result
+        self.createdAt = createdAt
+    }
+}
