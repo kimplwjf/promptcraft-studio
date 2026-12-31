@@ -18,7 +18,7 @@ jobs:
         run: swift --version
 
       - name: Run tests
-        run: swift test --scratch-path "$RUNNER_TEMP/promptcraft-test"
+        run: swift test --parallel --num-workers 1 --scratch-path "$RUNNER_TEMP/promptcraft-test"
 
       - name: Build release
         run: swift build -c release --scratch-path "$RUNNER_TEMP/promptcraft-release"

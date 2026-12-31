@@ -222,7 +222,7 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
 
     let response = #"{"disposition":"rewritten","title":"性能排查","body":"请先测量页面响应时间，再定位真正瓶颈。","references":[{"id":"benchmark","excerpt":"测量页面响应时间","application":"建立可比较的基准"}]}"#
     let executable = try makeFakeCodex(at: directory, response: response)
-    let provider = CodexAgentProvider(configuration: .init(executableURL: executable, timeout: .seconds(2)))
+    let provider = CodexAgentProvider(configuration: .init(executableURL: executable, timeout: .seconds(5)))
 
     let result = try await provider.rewrite(input: "这个页面有点卡", context: .init(source: "这个页面有点卡"))
 
@@ -238,7 +238,7 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
 
     let response = #"{"disposition":"rewritten","title":"性能排查","body":"请先定位真正瓶颈。","references":[{"id":"benchmark","excerpt":"正文中不存在","application":"建立可比较的基准"}]}"#
     let executable = try makeFakeCodex(at: directory, response: response)
-    let provider = CodexAgentProvider(configuration: .init(executableURL: executable, timeout: .seconds(2)))
+    let provider = CodexAgentProvider(configuration: .init(executableURL: executable, timeout: .seconds(5)))
 
     do {
         _ = try await provider.rewrite(input: "这个页面有点卡", context: .init(source: "这个页面有点卡"))
