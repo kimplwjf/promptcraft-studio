@@ -31,11 +31,11 @@ if [[ "$NOTARIZE" == "1" ]]; then
     echo "公证需要 PROMPTCRAFT_NOTARY_PROFILE" >&2
     exit 2
   fi
-  ARCHIVE="$(mktemp "${TMPDIR:-/tmp}/promptcraft-studio-notarize.XXXXXX.zip")"
-  cleanup() { rm -f "$ARCHIVE"; }
+  NOTARY_ARCHIVE="$(mktemp "${TMPDIR:-/tmp}/promptcraft-studio-notarize.XXXXXX.zip")"
+  cleanup() { rm -f "$NOTARY_ARCHIVE"; }
   trap cleanup EXIT
-  ditto -c -k --keepParent "$APP" "$ARCHIVE"
-  xcrun notarytool submit "$ARCHIVE" --keychain-profile "$NOTARY_PROFILE" --wait
+  ditto -c -k --keepParent "$APP" "$NOTARY_ARCHIVE"
+  xcrun notarytool submit "$NOTARY_ARCHIVE" --keychain-profile "$NOTARY_PROFILE" --wait
   xcrun stapler staple "$APP"
   xcrun stapler validate "$APP"
 fi
