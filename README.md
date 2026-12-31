@@ -39,7 +39,7 @@ Pushing a semver tag such as `v0.2.0` also creates a GitHub Release with the ZIP
 2. 在结果卡片中复制、保存 Markdown、查看方法参考，或从历史记录恢复原句和结果。
 3. 需要 Agent 时打开“设置”，选择 Codex CLI 或标准 stdin/stdout CLI，填写可执行路径和参数并保存。参数支持单引号、双引号和反斜杠，不会通过 Shell 执行。
 4. 点击“本地”切换到“联网”。联网失败会回退到本地改写，正在执行的请求可以点击“取消”。
-5. 使用菜单栏的“从剪贴板改写”或 `Command-Shift-V` 快速处理剪贴板内容。
+5. 使用菜单栏的“从剪贴板改写”或全局 `Command-Shift-V` 快速处理剪贴板内容。全局快捷键需要应用保持运行，系统限制时仍可从菜单栏进入。
 
 ## Architecture
 
@@ -91,7 +91,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 - [x] Visible history persistence failure feedback without stale task overwrites
 - [x] History JSON import with replacement confirmation and retention cap
 - [x] Cancellable in-flight rewrite requests from the main action button
-- [x] Menu-bar quick capture and app-local keyboard shortcuts
+- [x] Menu-bar quick capture and global clipboard keyboard shortcut
 - [x] Accessibility labels for editor, result, history, and action controls
 - [x] Return-to-rewrite keyboard flow from the original input editor
 - [x] Clear stale result actions when the original input changes

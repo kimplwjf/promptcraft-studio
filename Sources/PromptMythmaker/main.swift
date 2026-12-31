@@ -5,12 +5,22 @@ import PromptCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var window: NSWindow!
     private var statusItem: NSStatusItem!
+    private var globalShortcutMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let controller = MainWindowController()
         window = controller.window
         showWindow()
         configureMenuBar()
+        installGlobalClipboardShortcut()
+    }
+
+    private func installGlobalClipboardShortcut() {
+        globalShortcutMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            guard flags == [.command, .shift], event.charactersIgnoringModifiers?.lowercased() == "v" else { return }
+            self?.rewriteClipboard()
+        }
     }
 
     private func configureMenuBar() {
@@ -51,6 +61,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func terminate() { NSApp.terminate(nil) }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if let globalShortcutMonitor {
+            NSEvent.removeMonitor(globalShortcutMonitor)
+            self.globalShortcutMonitor = nil
+        }
+    }
 
     @objc private func showAbout() {
         let info = Bundle.main.infoDictionary ?? [:]
