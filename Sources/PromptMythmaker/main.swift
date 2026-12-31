@@ -26,6 +26,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         clipboardItem.keyEquivalentModifierMask = [.command, .shift]
         menu.addItem(clipboardItem)
         menu.addItem(.separator())
+        let aboutItem = NSMenuItem(title: "关于 PromptCraft Studio", action: #selector(showAbout), keyEquivalent: "")
+        aboutItem.target = self
+        menu.addItem(aboutItem)
         let quitItem = NSMenuItem(title: "退出", action: #selector(terminate), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
@@ -48,6 +51,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func terminate() { NSApp.terminate(nil) }
+
+    @objc private func showAbout() {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "未知"
+        let build = info["CFBundleVersion"] as? String ?? "未知"
+        let alert = NSAlert()
+        alert.messageText = "PromptCraft Studio"
+        alert.informativeText = "版本 \(version)（构建 \(build)）\n把大白话变成可执行、可验收的 AI 提示词。"
+        alert.addButton(withTitle: "知道了")
+        alert.runModal()
+    }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag { showWindow() }
