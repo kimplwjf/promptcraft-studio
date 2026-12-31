@@ -5,6 +5,12 @@ APP_NAME="PromptCraft Studio"
 PRODUCT="PromptMythmaker"
 DIST="$PWD/dist"
 APP="$DIST/$APP_NAME.app"
+VERSION="${PROMPTCRAFT_VERSION:-0.1.0}"
+BUILD_NUMBER="${PROMPTCRAFT_BUILD_NUMBER:-1}"
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+  echo "PROMPTCRAFT_VERSION must be semver and PROMPTCRAFT_BUILD_NUMBER must be numeric" >&2
+  exit 2
+fi
 if [[ -n "${PROMPTCRAFT_SCRATCH_PATH:-}" ]]; then
   SCRATCH="$PROMPTCRAFT_SCRATCH_PATH"
   OWN_SCRATCH=0
@@ -35,6 +41,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>com.kim.promptcraft.studio</string>
 <key>CFBundleName</key><string>$APP_NAME</string>
 <key>CFBundleDisplayName</key><string>$APP_NAME</string>
+<key>CFBundleShortVersionString</key><string>$VERSION</string>
+<key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
