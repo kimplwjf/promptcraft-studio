@@ -386,6 +386,12 @@ final class MainView: NSView, NSTextViewDelegate {
         return modes[index]
     }
 
+    private func selectRewriteMode(_ mode: RewriteMode) {
+        if let index = RewriteMode.allCases.firstIndex(of: mode) {
+            promptModePopup.selectItem(at: index)
+        }
+    }
+
     @objc private func promptModeChanged(_ sender: NSPopUpButton) {
         status.stringValue = "目标模式 · \(selectedRewriteMode.displayName)"
     }
@@ -590,7 +596,7 @@ final class MainView: NSView, NSTextViewDelegate {
                     self.rewriteButton.isEnabled = true
                     self.rewriteButton.title = "改写提示词"
                     self.status.stringValue = useOnline ? "联网模式 · \(self.activeAgentName) · 改写完成" : "本机模式 · 内容不会离开这台 Mac"
-                    self.present(result, input: value)
+                    self.present(result, input: value, mode: selectedMode)
                 }
             } catch {
                 if Task.isCancelled || (error as? ProcessAgentProviderError) == .cancelled {
@@ -604,7 +610,7 @@ final class MainView: NSView, NSTextViewDelegate {
                     self.rewriteButton.isEnabled = true
                     self.rewriteButton.title = "改写提示词"
                     self.status.stringValue = "联网失败（\(self.agentFailureDescription(error))），已回退本地改写"
-                    self.present(fallback, input: value)
+                    self.present(fallback, input: value, mode: selectedMode)
                 }
             }
         }
@@ -636,12 +642,12 @@ final class MainView: NSView, NSTextViewDelegate {
         status.stringValue = "已取消改写"
     }
 
-    private func present(_ result: RewriteResult, input: String) {
+    private func present(_ result: RewriteResult, input: String, mode: RewriteMode) {
         currentInput = input
         currentResult = result
         output.string = result.body
         emptyOutput.isHidden = true; saveResultButton.isEnabled = !result.body.isEmpty; copyButton.isEnabled = !result.body.isEmpty; restoreButton.isEnabled = true; refsButton.isEnabled = !result.references.isEmpty
-        let item = PromptHistoryItem(input: input, result: result)
+        let item = PromptHistoryItem(input: input, result: result, mode: mode)
         history.insert(item, at: 0)
         if history.count > 20 { history.removeLast() }
         let saveToken = UUID()
@@ -649,7 +655,7 @@ final class MainView: NSView, NSTextViewDelegate {
         if let historyStore {
             Task { @MainActor [weak self, historyStore] in
                 do {
-                    _ = try await historyStore.append(input: input, result: result)
+                    _ = try await historyStore.append(input: input, result: result, mode: mode)
                 } catch {
                     guard let self, self.historySaveToken == saveToken else { return }
                     self.status.stringValue = "改写完成，但历史保存失败"
@@ -895,6 +901,7 @@ extension MainView: NSTableViewDataSource, NSTableViewDelegate {
         let item = filteredHistory[row]
         currentInput = item.input
         currentResult = item.result
+        selectRewriteMode(item.mode)
         input.string = item.input
         output.string = item.result.body
         emptyOutput.isHidden = true

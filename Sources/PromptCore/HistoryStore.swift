@@ -19,8 +19,8 @@ public actor PromptHistoryStore {
     public func all() -> [PromptHistoryItem] { items }
 
     @discardableResult
-    public func append(input: String, result: RewriteResult) throws -> PromptHistoryItem {
-        let item = PromptHistoryItem(input: input, result: result)
+    public func append(input: String, result: RewriteResult, mode: RewriteMode = .automatic) throws -> PromptHistoryItem {
+        let item = PromptHistoryItem(input: input, result: result, mode: mode)
         items.insert(item, at: 0)
         if items.count > maximumItems { items.removeLast(items.count - maximumItems) }
         try persist()

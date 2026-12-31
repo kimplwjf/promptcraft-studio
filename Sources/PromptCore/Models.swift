@@ -61,11 +61,24 @@ public struct PromptHistoryItem: Identifiable, Codable, Sendable {
     public let input: String
     public let result: RewriteResult
     public let createdAt: Date
+    public let mode: RewriteMode
 
-    public init(input: String, result: RewriteResult, createdAt: Date = .now) {
+    public init(input: String, result: RewriteResult, createdAt: Date = .now, mode: RewriteMode = .automatic) {
         self.id = UUID()
         self.input = input
         self.result = result
         self.createdAt = createdAt
+        self.mode = mode
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, input, result, createdAt, mode }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        input = try container.decode(String.self, forKey: .input)
+        result = try container.decode(RewriteResult.self, forKey: .result)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        mode = try container.decodeIfPresent(RewriteMode.self, forKey: .mode) ?? .automatic
     }
 }

@@ -89,6 +89,33 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     #expect(restored.mode == .research)
 }
 
+@Test func historyItemPersistsModeAndLegacyJSONDefaultsToAutomatic() throws {
+    let item = PromptHistoryItem(
+        input: "规划一个功能",
+        result: RewriteResult(title: "结果", body: "正文", disposition: .rewritten),
+        mode: .planning
+    )
+    let restored = try JSONDecoder().decode(PromptHistoryItem.self, from: JSONEncoder().encode(item))
+    #expect(restored.mode == .planning)
+
+    let legacy = #"{"id":"00000000-0000-0000-0000-000000000001","input":"旧请求","result":{"title":"结果","body":"正文","disposition":"rewritten","references":[]},"createdAt":0}"#
+    let legacyItem = try JSONDecoder().decode(PromptHistoryItem.self, from: Data(legacy.utf8))
+    #expect(legacyItem.mode == .automatic)
+}
+
+@Test func historyStoreAppendPersistsSelectedMode() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let fileURL = directory.appendingPathComponent("history.json")
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    let store = try PromptHistoryStore(fileURL: fileURL)
+    let result = RewriteResult(title: "规划", body: "正文", disposition: .rewritten)
+    _ = try await store.append(input: "规划一个功能", result: result, mode: .planning)
+
+    let restored = try PromptHistoryStore(fileURL: fileURL)
+    #expect(await restored.all().first?.mode == .planning)
+}
+
 @Test func planningPromptDefinesScopeAndAcceptance() async throws {
     let result = try await LocalRewriteEngine().rewrite("帮我开发一个带搜索的历史记录功能")
     #expect(result.title == "拆清需求边界")
