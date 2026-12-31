@@ -188,6 +188,8 @@ final class MainView: NSView, NSTextViewDelegate {
         saveResultButton.keyEquivalent = "s"
         saveResultButton.keyEquivalentModifierMask = [.command]
         copyButton.target = self; copyButton.action = #selector(copyResult)
+        copyButton.keyEquivalent = "c"
+        copyButton.keyEquivalentModifierMask = [.command, .shift]
         restoreButton.target = self; restoreButton.action = #selector(restoreInput)
         refsButton.target = self; refsButton.action = #selector(showReferences)
         outputHeader.addArrangedSubview(restoreButton); outputHeader.addArrangedSubview(saveResultButton); outputHeader.addArrangedSubview(copyButton); outputHeader.addArrangedSubview(refsButton)
