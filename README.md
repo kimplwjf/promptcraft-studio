@@ -21,7 +21,7 @@ The script runs the Swift test suite in a task-specific temporary scratch direct
 ./script/build_and_run.sh --verify
 ```
 
-For a distribution package, run `./script/package_release.sh`. It defaults to an ad-hoc signature. A Developer ID identity can be supplied through `PROMPTCRAFT_SIGNING_IDENTITY`. Notarization requires a preconfigured `notarytool` keychain profile through `PROMPTCRAFT_NOTARY_PROFILE` and `PROMPTCRAFT_NOTARIZE=1`.
+For a distribution package, run `./script/package_release.sh`. It defaults to an ad-hoc signature and creates `dist/PromptCraft-Studio-macos.zip` with a matching SHA-256 file. A Developer ID identity can be supplied through `PROMPTCRAFT_SIGNING_IDENTITY`. Notarization requires a preconfigured `notarytool` keychain profile through `PROMPTCRAFT_NOTARY_PROFILE` and `PROMPTCRAFT_NOTARIZE=1`.
 
 ## Architecture
 

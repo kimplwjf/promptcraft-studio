@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 APP_NAME="PromptCraft Studio"
 APP="dist/$APP_NAME.app"
+ARCHIVE="${PROMPTCRAFT_ARCHIVE_PATH:-dist/PromptCraft-Studio-macos.zip}"
+CHECKSUM="${PROMPTCRAFT_CHECKSUM_PATH:-$ARCHIVE.sha256}"
 IDENTITY="${PROMPTCRAFT_SIGNING_IDENTITY:--}"
 NOTARIZE="${PROMPTCRAFT_NOTARIZE:-0}"
 NOTARY_PROFILE="${PROMPTCRAFT_NOTARY_PROFILE:-}"
@@ -42,4 +44,11 @@ if [[ "${PROMPTCRAFT_GATEKEEPER_CHECK:-0}" == "1" ]]; then
   spctl --assess --type execute --verbose=4 "$APP"
 fi
 
-echo "$PWD/$APP"
+mkdir -p "$(dirname "$ARCHIVE")"
+rm -f "$ARCHIVE" "$CHECKSUM"
+ditto -c -k --keepParent "$APP" "$ARCHIVE"
+shasum -a 256 "$ARCHIVE" > "$CHECKSUM"
+
+echo "应用：$PWD/$APP"
+echo "压缩包：$PWD/$ARCHIVE"
+echo "校验文件：$PWD/$CHECKSUM"
