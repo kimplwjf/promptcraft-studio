@@ -524,13 +524,38 @@ final class MainView: NSView, NSTextViewDelegate {
     }
 
     @objc private func clearHistory() {
-        history.removeAll()
-        currentResult = nil
-        historyTable.reloadData()
-        if let historyStore {
-            Task { try? await historyStore.removeAll() }
+        guard !history.isEmpty else {
+            status.stringValue = "历史已经为空"
+            return
         }
-        status.stringValue = "历史已清空"
+        let alert = NSAlert()
+        alert.messageText = "清空全部历史记录？"
+        alert.informativeText = "这会删除本机保存的历史记录，操作无法撤销。"
+        alert.addButton(withTitle: "清空")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard let historyStore else {
+            status.stringValue = "历史清理失败"
+            return
+        }
+        status.stringValue = "正在清空历史…"
+        Task { @MainActor [weak self, historyStore] in
+            do {
+                try await historyStore.removeAll()
+                guard let self else { return }
+                self.history.removeAll()
+                self.currentResult = nil
+                self.output.string = ""
+                self.emptyOutput.isHidden = false
+                self.restoreButton.isEnabled = false
+                self.copyButton.isEnabled = false
+                self.refsButton.isEnabled = false
+                self.historyTable.reloadData()
+                self.status.stringValue = "历史已清空"
+            } catch {
+                self?.status.stringValue = "历史清理失败"
+            }
+        }
     }
 
     @objc private func clearInput() { input.string = ""; output.string = ""; emptyOutput.isHidden = false; currentInput = ""; currentResult = nil; restoreButton.isEnabled = false; copyButton.isEnabled = false; refsButton.isEnabled = false }
