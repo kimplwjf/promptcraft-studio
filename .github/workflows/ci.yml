@@ -1,0 +1,23 @@
+name: macOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-build:
+    runs-on: macos-14
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Show Swift toolchain
+        run: swift --version
+
+      - name: Run tests
+        run: swift test --scratch-path "$RUNNER_TEMP/promptcraft-test"
+
+      - name: Build release
+        run: swift build -c release --scratch-path "$RUNNER_TEMP/promptcraft-release"
