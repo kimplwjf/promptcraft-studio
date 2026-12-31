@@ -32,7 +32,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0"><dict>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleExecutable</key><string>$PRODUCT</string>
-<key>CFBundleIdentifier</key><string>com.kim.promptmythmaker.upgrade</string>
+<key>CFBundleIdentifier</key><string>com.kim.promptcraft.studio</string>
 <key>CFBundleName</key><string>$APP_NAME</string>
 <key>CFBundleDisplayName</key><string>$APP_NAME</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
