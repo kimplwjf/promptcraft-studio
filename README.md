@@ -51,7 +51,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 - [x] macOS Mandarin speech capture service
 - [x] Speech capture button and permission guidance in the AppKit UI
 - [x] Provider configuration prompt export
-- [x] History search, clear, and clipboard export
+- [x] History search, clear, and JSON file export
 - [x] Menu-bar quick capture and app-local keyboard shortcuts
 - [x] Accessibility labels for editor, result, history, and action controls
 - [x] Return-to-rewrite keyboard flow from the original input editor

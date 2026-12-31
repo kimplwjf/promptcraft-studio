@@ -1,5 +1,6 @@
 import AppKit
 import PromptCore
+import UniformTypeIdentifiers
 
 final class MainWindowController: NSWindowController {
     init() {
@@ -431,9 +432,20 @@ final class MainView: NSView, NSTextViewDelegate {
             status.stringValue = "历史导出失败"
             return
         }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        status.stringValue = "已复制历史 JSON"
+        let panel = NSSavePanel()
+        panel.title = "导出历史 JSON"
+        panel.nameFieldStringValue = "promptcraft-history.json"
+        panel.allowedContentTypes = [.json]
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try data.write(to: url, options: .atomic)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            status.stringValue = "已导出历史 JSON"
+        } catch {
+            status.stringValue = "历史导出失败"
+        }
     }
 
     @objc private func clearHistory() {
