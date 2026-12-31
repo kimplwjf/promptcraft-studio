@@ -222,6 +222,8 @@ final class MainView: NSView, NSTextViewDelegate {
         output.setAccessibilityHelp("显示可执行、可验收的提示词结果")
         emptyOutput.textColor = NSColor.white.withAlphaComponent(0.35)
         emptyOutput.font = .systemFont(ofSize: 15)
+        emptyOutput.setAccessibilityLabel("尚无改写结果")
+        emptyOutput.setAccessibilityHelp("输入原话并点击改写提示词后，这里会显示结果")
         outputStack.addArrangedSubview(emptyOutput)
         root.addArrangedSubview(outputCard)
 
@@ -251,8 +253,10 @@ final class MainView: NSView, NSTextViewDelegate {
         historyWarningLabel.setAccessibilityHelp("历史存储不可用时显示原因，修复前不会保存新的历史记录")
         if let historyStoreWarning {
             historyWarningLabel.stringValue = historyStoreWarning
+            historyWarningLabel.setAccessibilityValue(historyStoreWarning)
         } else {
             historyWarningLabel.isHidden = true
+            historyWarningLabel.setAccessibilityValue(nil)
         }
         root.addArrangedSubview(historyWarningLabel)
         historyTable.headerView = nil
