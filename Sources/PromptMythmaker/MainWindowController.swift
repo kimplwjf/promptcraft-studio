@@ -39,6 +39,7 @@ final class MainView: NSView, NSTextViewDelegate {
     private var currentInput = ""
     private var currentResult: RewriteResult?
     private var rewriteTask: Task<Void, Never>?
+    private var rewriteToken = UUID()
     private weak var agentPathFieldDuringSettings: NSTextField?
     private var historySaveToken = UUID()
     private let historyDateFormatter: DateFormatter = {
@@ -472,10 +473,12 @@ final class MainView: NSView, NSTextViewDelegate {
 
     @objc private func rewrite() {
         if let rewriteTask {
+            rewriteToken = UUID()
             rewriteTask.cancel()
-            rewriteButton.isEnabled = false
-            rewriteButton.title = "取消中…"
-            status.stringValue = "正在取消改写…"
+            self.rewriteTask = nil
+            rewriteButton.isEnabled = true
+            rewriteButton.title = "改写提示词"
+            status.stringValue = "已取消改写"
             return
         }
         let value = input.string.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -485,17 +488,19 @@ final class MainView: NSView, NSTextViewDelegate {
         let provider = activeAgentProvider
         let useOnline = onlineMode
         let context = AgentRequestContext(source: value, history: history)
+        let requestToken = UUID()
+        rewriteToken = requestToken
         rewriteTask = Task { [weak self] in
             do {
                 let result = useOnline
                     ? try await provider.rewrite(input: value, context: context)
                     : try await localEngine.rewrite(value)
                 if Task.isCancelled {
-                    DispatchQueue.main.async { [weak self] in self?.finishCancelledRewrite() }
+                    DispatchQueue.main.async { [weak self] in self?.finishCancelledRewrite(for: requestToken) }
                     return
                 }
                 DispatchQueue.main.async {
-                    guard let self else { return }
+                    guard let self, self.rewriteToken == requestToken else { return }
                     self.rewriteTask = nil
                     self.rewriteButton.isEnabled = true
                     self.rewriteButton.title = "改写提示词"
@@ -504,12 +509,12 @@ final class MainView: NSView, NSTextViewDelegate {
                 }
             } catch {
                 if Task.isCancelled || (error as? ProcessAgentProviderError) == .cancelled {
-                    DispatchQueue.main.async { [weak self] in self?.finishCancelledRewrite() }
+                    DispatchQueue.main.async { [weak self] in self?.finishCancelledRewrite(for: requestToken) }
                     return
                 }
                 let fallback = localEngine.rewriteSynchronously(value)
                 DispatchQueue.main.async {
-                    guard let self else { return }
+                    guard let self, self.rewriteToken == requestToken else { return }
                     self.rewriteTask = nil
                     self.rewriteButton.isEnabled = true
                     self.rewriteButton.title = "改写提示词"
@@ -538,7 +543,8 @@ final class MainView: NSView, NSTextViewDelegate {
         }
     }
 
-    private func finishCancelledRewrite() {
+    private func finishCancelledRewrite(for requestToken: UUID) {
+        guard rewriteToken == requestToken else { return }
         rewriteTask = nil
         rewriteButton.isEnabled = true
         rewriteButton.title = "改写提示词"
