@@ -67,6 +67,7 @@ final class MainView: NSView, NSTextViewDelegate {
     private let historySearch = NSSearchField()
     private let exportHistoryButton = NSButton(title: "导出", target: nil, action: nil)
     private let importHistoryButton = NSButton(title: "导入", target: nil, action: nil)
+    private let deleteHistoryButton = NSButton(title: "删除所选", target: nil, action: nil)
     private let clearHistoryButton = NSButton(title: "清空历史", target: nil, action: nil)
     private let historyScroll = NSScrollView()
     private let referencesView = NSStackView()
@@ -214,8 +215,9 @@ final class MainView: NSView, NSTextViewDelegate {
         exportHistoryButton.keyEquivalent = "e"
         exportHistoryButton.keyEquivalentModifierMask = [.command, .shift]
         importHistoryButton.target = self; importHistoryButton.action = #selector(importHistory)
+        deleteHistoryButton.target = self; deleteHistoryButton.action = #selector(deleteSelectedHistory)
         clearHistoryButton.target = self; clearHistoryButton.action = #selector(clearHistory)
-        let historyHeader = NSStackView(views: [historyTitle, NSView(), historySearch, importHistoryButton, exportHistoryButton, clearHistoryButton])
+        let historyHeader = NSStackView(views: [historyTitle, NSView(), historySearch, importHistoryButton, exportHistoryButton, deleteHistoryButton, clearHistoryButton])
         historyHeader.spacing = 8
         root.addArrangedSubview(historyHeader)
         historyTable.headerView = nil
@@ -261,13 +263,14 @@ final class MainView: NSView, NSTextViewDelegate {
         exportHistoryButton.setAccessibilityLabel("导出历史 JSON")
         importHistoryButton.setAccessibilityLabel("导入历史 JSON")
         clearHistoryButton.setAccessibilityLabel("清空历史记录")
+        deleteHistoryButton.setAccessibilityLabel("删除选中的历史记录")
     }
 
     private func configureKeyboardNavigation() {
         let focusables: [NSView] = [
             input, modeButton, speechButton, configButton, settingsButton, clearButton, rewriteButton,
             restoreButton, saveResultButton, copyButton, refsButton, historySearch,
-            importHistoryButton, exportHistoryButton, clearHistoryButton, historyTable
+            importHistoryButton, exportHistoryButton, deleteHistoryButton, clearHistoryButton, historyTable
         ]
         for (current, next) in zip(focusables, focusables.dropFirst()) {
             current.nextKeyView = next
@@ -702,6 +705,38 @@ final class MainView: NSView, NSTextViewDelegate {
                 self.status.stringValue = "历史已清空"
             } catch {
                 self?.status.stringValue = "历史清理失败"
+            }
+        }
+    }
+
+    @objc private func deleteSelectedHistory() {
+        let row = historyTable.selectedRow
+        guard row >= 0, row < filteredHistory.count else {
+            status.stringValue = "请先选择一条历史记录"
+            return
+        }
+        let item = filteredHistory[row]
+        let alert = NSAlert()
+        alert.messageText = "删除这条历史记录？"
+        alert.informativeText = item.input
+        alert.addButton(withTitle: "删除")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard let historyStore else {
+            status.stringValue = "历史删除失败"
+            return
+        }
+        historySaveToken = UUID()
+        Task { @MainActor [weak self, historyStore] in
+            do {
+                try await historyStore.remove(id: item.id)
+                guard let self else { return }
+                self.history.removeAll { $0.id == item.id }
+                self.historyTable.deselectAll(nil)
+                self.historyTable.reloadData()
+                self.status.stringValue = "已删除历史记录"
+            } catch {
+                self?.status.stringValue = "历史删除失败"
             }
         }
     }

@@ -72,6 +72,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 - [x] Quoted Agent argument parsing without shell execution
 - [x] Race-safe cancellation that ignores stale Agent results
 - [x] Race-safe history loading that merges current and persisted items
+- [x] Single-history deletion with confirmation
 - [x] Persistent history in Application Support
 - [x] Generic stdin/stdout Agent transport with cancellation and timeout
 - [x] Codex CLI provider with structured output validation and local fallback in the app
