@@ -49,6 +49,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func terminate() { NSApp.terminate(nil) }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { showWindow() }
+        return true
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
