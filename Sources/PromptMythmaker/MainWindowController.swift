@@ -43,6 +43,7 @@ final class MainView: NSView, NSTextViewDelegate {
     private var rewriteToken = UUID()
     private weak var agentPathFieldDuringSettings: NSTextField?
     private var historySaveToken = UUID()
+    private var agentConfigurationWarning: String?
     private let historyDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
@@ -83,9 +84,14 @@ final class MainView: NSView, NSTextViewDelegate {
         wantsLayer = true
         layer?.backgroundColor = NSColor(calibratedRed: 0.055, green: 0.047, blue: 0.075, alpha: 1).cgColor
         historyStore = try? PromptHistoryStore()
-        if let savedConfiguration = try? agentConfigurationStore.load() {
+        do {
+            let savedConfiguration = try agentConfigurationStore.load()
             agentConfiguration = savedConfiguration
             applyAgentConfiguration(savedConfiguration)
+        } catch AgentConfigurationStoreError.emptyFile {
+            agentConfigurationWarning = "Agent 设置文件为空，已使用默认配置"
+        } catch {
+            agentConfigurationWarning = "Agent 设置无法读取，已使用默认配置"
         }
         speechCapture.onTranscript = { [weak self] transcript in
             guard let self else { return }
@@ -101,6 +107,9 @@ final class MainView: NSView, NSTextViewDelegate {
             }
         }
         buildView()
+        if let agentConfigurationWarning {
+            status.stringValue = agentConfigurationWarning
+        }
         loadPersistedHistory()
     }
 

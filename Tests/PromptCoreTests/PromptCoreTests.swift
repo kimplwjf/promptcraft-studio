@@ -304,6 +304,33 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     #expect(!loaded.path.isEmpty)
 }
 
+@Test func emptyAgentConfigurationIsReported() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let url = directory.appendingPathComponent("agent.json")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try Data().write(to: url)
+
+    do {
+        _ = try AgentConfigurationStore(fileURL: url).load()
+        #expect(Bool(false))
+    } catch let error as AgentConfigurationStoreError {
+        #expect(error == .emptyFile)
+    }
+}
+
+@Test func malformedAgentConfigurationStillSurfacesDecodeError() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let url = directory.appendingPathComponent("agent.json")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try Data("{invalid".utf8).write(to: url)
+
+    #expect(throws: DecodingError.self) {
+        _ = try AgentConfigurationStore(fileURL: url).load()
+    }
+}
+
 @Test func standardAgentConfigurationUsesStandardPathDiscovery() {
     let configuration = AgentConfiguration(kind: .standard)
     #expect(configuration.path == AgentConfiguration.defaultStandardPath)

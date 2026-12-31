@@ -72,7 +72,7 @@ public struct AgentConfigurationStore: Sendable {
     public func load() throws -> AgentConfiguration {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return AgentConfiguration() }
         let data = try Data(contentsOf: fileURL)
-        guard !data.isEmpty else { return AgentConfiguration() }
+        guard !data.isEmpty else { throw AgentConfigurationStoreError.emptyFile }
         return try JSONDecoder().decode(AgentConfiguration.self, from: data)
     }
 
@@ -90,4 +90,8 @@ public struct AgentConfigurationStore: Sendable {
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
         return base.appendingPathComponent("PromptCraft Studio/agent.json")
     }
+}
+
+public enum AgentConfigurationStoreError: Error, Equatable, Sendable {
+    case emptyFile
 }
