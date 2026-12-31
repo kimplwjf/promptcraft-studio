@@ -414,6 +414,10 @@ final class MainView: NSView, NSTextViewDelegate {
         let kindPopup = NSPopUpButton(frame: .zero, pullsDown: false)
         kindPopup.addItems(withTitles: ["Codex CLI", "标准 stdin/stdout CLI"])
         kindPopup.selectItem(at: agentConfiguration.kind == .codex ? 0 : 1)
+        kindPopup.target = self
+        kindPopup.action = #selector(agentKindChanged(_:))
+        kindPopup.setAccessibilityLabel("Agent 类型")
+        kindPopup.setAccessibilityHelp("切换类型时会更新仍为默认值的 CLI 路径，自定义路径会保留")
         let argumentsField = NSTextField(string: agentConfiguration.arguments.joined(separator: " "))
         argumentsField.placeholderString = "固定参数（可选，用空格分隔）"
         let guidanceField = NSTextField(string: agentConfiguration.additionalGuidance)
@@ -484,6 +488,20 @@ final class MainView: NSView, NSTextViewDelegate {
             return
         }
         pathField.stringValue = url.path
+    }
+
+    @objc private func agentKindChanged(_ sender: NSPopUpButton) {
+        guard let pathField = agentPathFieldDuringSettings else { return }
+        let currentPath = pathField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let knownDefaults = Set([
+            AgentConfiguration.defaultCodexPath,
+            AgentConfiguration.defaultStandardPath,
+            "/usr/local/bin/agent"
+        ])
+        guard currentPath.isEmpty || knownDefaults.contains(currentPath) else { return }
+        pathField.stringValue = sender.indexOfSelectedItem == 0
+            ? AgentConfiguration.defaultCodexPath
+            : AgentConfiguration.defaultStandardPath
     }
 
     @objc private func rewrite() {

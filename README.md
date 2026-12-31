@@ -37,7 +37,7 @@ Pushing a semver tag such as `v0.2.0` also creates a GitHub Release with the ZIP
 
 1. 直接输入原话，点击“改写提示词”或按 Return。默认本地模式不会发送内容。
 2. 在结果卡片中复制、保存 Markdown、查看方法参考，或从历史记录恢复原句和结果。复制结果也可以使用 `Command-Shift-C`，不会占用文本编辑器的 `Command-C`。
-3. 需要 Agent 时打开“设置”，选择 Codex CLI 或标准 stdin/stdout CLI，填写可执行路径和参数并保存。参数支持单引号、双引号和反斜杠，不会通过 Shell 执行。
+3. 需要 Agent 时打开“设置”，选择 Codex CLI 或标准 stdin/stdout CLI，填写可执行路径和参数并保存。切换类型时仍是默认值的路径会自动更新，自定义路径会保留。参数支持单引号、双引号和反斜杠，不会通过 Shell 执行。
 4. 点击“本地”切换到“联网”。联网失败会回退到本地改写，正在执行的请求可以点击“取消”。
 5. 使用菜单栏的“从剪贴板改写”或全局 `Command-Shift-V` 快速处理剪贴板内容。全局快捷键需要应用保持运行，系统限制时仍可从菜单栏进入。
 
