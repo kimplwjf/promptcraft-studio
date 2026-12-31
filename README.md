@@ -1,4 +1,4 @@
-# Kim Prompt Mythmaker for macOS
+# PromptCraft Studio
 
 A clean-room native macOS starter for turning plain-language requests into clearer, executable AI prompts.
 

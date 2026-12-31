@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-APP_NAME="Prompt Mythmaker"
+APP_NAME="PromptCraft Studio"
 PRODUCT="PromptMythmaker"
 DIST="$PWD/dist"
 BUILD="$PWD/.build/release"

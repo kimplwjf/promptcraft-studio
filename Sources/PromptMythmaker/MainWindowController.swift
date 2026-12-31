@@ -5,7 +5,7 @@ final class MainWindowController: NSWindowController {
     init() {
         let content = MainView(frame: NSRect(x: 0, y: 0, width: 860, height: 620))
         let window = NSWindow(contentRect: content.frame, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "Prompt Mythmaker"
+        window.title = "PromptCraft Studio"
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = true
@@ -28,7 +28,7 @@ final class MainView: NSView, NSTextViewDelegate {
     private let input = NSTextView()
     private let output = NSTextView()
     private let status = NSTextField(labelWithString: "本机模式 · 内容不会离开这台 Mac")
-    private let titleLabel = NSTextField(labelWithString: "Prompt Mythmaker")
+    private let titleLabel = NSTextField(labelWithString: "PromptCraft Studio")
     private let subtitle = NSTextField(labelWithString: "把大白话变成可执行、可验收的 AI 提示词")
     private let rewriteButton = NSButton(title: "改写提示词", target: nil, action: nil)
     private let clearButton = NSButton(title: "清空", target: nil, action: nil)
