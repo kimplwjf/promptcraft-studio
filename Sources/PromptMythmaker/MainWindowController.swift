@@ -10,6 +10,7 @@ final class MainWindowController: NSWindowController {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = true
+        window.setFrameAutosaveName("PromptCraftStudioMainWindow")
         window.minSize = NSSize(width: 720, height: 520)
         window.contentView = content
         super.init(window: window)
