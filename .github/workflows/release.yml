@@ -24,6 +24,9 @@ jobs:
           export PROMPTCRAFT_VERSION
           ./script/package_release.sh
 
+      - name: Verify release package
+        run: ./script/verify_release.sh
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:

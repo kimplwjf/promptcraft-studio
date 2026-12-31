@@ -25,6 +25,8 @@ The default bundle version is `0.1.0` with build `1`. Override them with `PROMPT
 
 For a distribution package, run `./script/package_release.sh`. It defaults to an ad-hoc signature and creates `dist/PromptCraft-Studio-macos.zip` with a matching SHA-256 file. A Developer ID identity can be supplied through `PROMPTCRAFT_SIGNING_IDENTITY`. Notarization requires a preconfigured `notarytool` keychain profile through `PROMPTCRAFT_NOTARY_PROFILE` and `PROMPTCRAFT_NOTARIZE=1`.
 
+To re-run local artifact checks without rebuilding, use `./script/verify_release.sh`.
+
 The public GitHub Actions workflow also uploads the ZIP and checksum as a build artifact for each `main` build.
 
 Pushing a semver tag such as `v0.2.0` also creates a GitHub Release with the ZIP and checksum attached. The release workflow keeps the tag version in the app bundle and uses the workflow run number as the build number.
