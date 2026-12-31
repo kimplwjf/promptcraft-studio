@@ -161,9 +161,11 @@ public final class ProcessAgentProvider: AgentProvider, @unchecked Sendable {
 
         do {
             try state.launchIfActive { try process.run() }
-            let prompt = configuration.additionalGuidance.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let guidance = configuration.additionalGuidance.trimmingCharacters(in: .whitespacesAndNewlines)
+            let mode = context.mode == .automatic ? "" : "目标模式：\(context.mode.displayName)\n\n"
+            let prompt = guidance.isEmpty && mode.isEmpty
                 ? source
-                : "附加指导：\n\(configuration.additionalGuidance)\n\n原话：\n\(source)"
+                : (guidance.isEmpty ? "" : "附加指导：\n\(guidance)\n\n") + mode + "原话：\n\(source)"
             try inputPipe.fileHandleForWriting.write(contentsOf: Data(prompt.utf8))
             try inputPipe.fileHandleForWriting.close()
         } catch {

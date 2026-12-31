@@ -6,6 +6,24 @@ public enum RewriteDisposition: String, Codable, Sendable {
     case unchanged
 }
 
+public enum RewriteMode: String, Codable, CaseIterable, Sendable {
+    case automatic
+    case engineering
+    case planning
+    case writing
+    case research
+
+    public var displayName: String {
+        switch self {
+        case .automatic: return "自动识别"
+        case .engineering: return "工程排查"
+        case .planning: return "需求规划"
+        case .writing: return "写作润色"
+        case .research: return "资料研究"
+        }
+    }
+}
+
 public struct Reference: Identifiable, Hashable, Codable, Sendable {
     public let id: String
     public let title: String

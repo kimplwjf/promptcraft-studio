@@ -35,7 +35,7 @@ Pushing a semver tag such as `v0.2.0` also creates a GitHub Release with the ZIP
 
 ## 使用流程
 
-1. 直接输入原话，点击“改写提示词”或按 Return。默认本地模式不会发送内容。
+1. 直接输入原话，在“提示词目标模式”中选择自动识别、工程排查、需求规划、写作润色或资料研究，再点击“改写提示词”或按 Return。默认自动识别和本地模式不会发送内容。
 2. 在结果卡片中复制、保存 Markdown、查看方法参考，或从历史记录恢复原句和结果。复制结果也可以使用 `Command-Shift-C`，不会占用文本编辑器的 `Command-C`。
 3. 需要 Agent 时打开“设置”，选择 Codex CLI 或标准 stdin/stdout CLI，填写可执行路径和参数并保存。切换类型时仍是默认值的路径会自动更新，自定义路径会保留。参数支持单引号、双引号和反斜杠，不会通过 Shell 执行。
 4. 点击“本地”切换到“联网”。联网失败会回退到本地改写，正在执行的请求可以点击“取消”。
@@ -97,6 +97,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 - [x] Accessibility labels for editor, result, history, and action controls
 - [x] Return-to-rewrite keyboard flow from the original input editor
 - [x] Clear stale result actions when the original input changes
+- [x] User-selectable prompt target modes with automatic detection by default
 - [x] Tab navigation across the main workflow and Escape cancellation
 - [x] Native window frame restoration between launches
 - [x] Local ad-hoc signed app bundle with deep verification

@@ -4,10 +4,14 @@ public struct LocalRewriteEngine: PromptRewriter {
     public init() {}
 
     public func rewrite(_ input: String) async throws -> RewriteResult {
-        rewriteSynchronously(input)
+        rewriteSynchronously(input, mode: .automatic)
     }
 
-    public func rewriteSynchronously(_ input: String) -> RewriteResult {
+    public func rewrite(_ input: String, mode: RewriteMode) async throws -> RewriteResult {
+        rewriteSynchronously(input, mode: mode)
+    }
+
+    public func rewriteSynchronously(_ input: String, mode: RewriteMode = .automatic) -> RewriteResult {
         let source = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !source.isEmpty else {
             return RewriteResult(title: "", body: "", disposition: .unchanged)
@@ -20,7 +24,31 @@ public struct LocalRewriteEngine: PromptRewriter {
         let body: String
         let title: String
 
-        if isPerformance(source) {
+        if mode == .planning {
+            title = "拆清需求边界"
+            body = planningPrompt(source)
+            references = [.goalOutcome, .prove, .sharpen]
+        } else if mode == .writing {
+            title = "打磨表达"
+            body = writingPrompt(source)
+            references = [.raw]
+        } else if mode == .research {
+            title = "提炼可核实结论"
+            body = researchPrompt(source)
+            references = [.raw, .sharpen]
+        } else if mode == .engineering && isBug(source) {
+            title = "定位并修复根因"
+            body = bugPrompt(source)
+            references = [.repro, .rootCause, .prove]
+        } else if mode == .engineering && isPerformance(source) {
+            title = "明确性能目标"
+            body = performancePrompt(source)
+            references = [.benchmark]
+        } else if mode == .engineering {
+            title = "明确工程要求"
+            body = engineeringPrompt(source)
+            references = [.goalOutcome, .prove]
+        } else if isPerformance(source) {
             title = "明确性能目标"
             body = performancePrompt(source)
             references = [.benchmark]
@@ -125,6 +153,10 @@ public struct LocalRewriteEngine: PromptRewriter {
 
     private func generalPrompt(_ source: String) -> String {
         "执行「\(source)」。先说明要交付的具体结果和完成标准，保留原句中的对象、限制、顺序和专有名词。遇到会改变方案的缺失信息，只提出一个最关键的问题，其余信息沿用已有内容。"
+    }
+
+    private func engineeringPrompt(_ source: String) -> String {
+        "围绕「\(source)」给出可执行的工程处理方案。先建立最短可重复路径和当前行为基线，再明确涉及的模块、输入输出、风险和完成标准。每次改动都用原路径验证结果，并保留必要的日志、测试和回滚边界。"
     }
 }
 

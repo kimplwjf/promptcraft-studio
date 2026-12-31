@@ -61,6 +61,34 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     #expect(writing.references.contains(.raw))
 }
 
+@Test func rewriteModeForcesPlanningAndWritingStyles() async throws {
+    let engine = LocalRewriteEngine()
+
+    let planning = try await engine.rewrite("把这段话整理清楚", mode: .planning)
+    #expect(planning.title == "拆清需求边界")
+    #expect(planning.body.contains("最终交付物"))
+
+    let writing = try await engine.rewrite("把这段话整理清楚", mode: .writing)
+    #expect(writing.title == "打磨表达")
+    #expect(writing.body.contains("读者"))
+}
+
+@Test func rewriteModeForcesEngineeringStyle() async throws {
+    let result = try await LocalRewriteEngine().rewrite("把这个流程做得更稳定", mode: .engineering)
+    #expect(result.title == "明确工程要求")
+    #expect(result.body.contains("可重复路径"))
+}
+
+@Test func agentRequestContextDefaultsToAutomaticModeAndRoundTripsExplicitMode() throws {
+    let automatic = AgentRequestContext(source: "测试")
+    #expect(automatic.mode == .automatic)
+
+    let context = AgentRequestContext(source: "测试", mode: .research)
+    let data = try JSONEncoder().encode(context)
+    let restored = try JSONDecoder().decode(AgentRequestContext.self, from: data)
+    #expect(restored.mode == .research)
+}
+
 @Test func planningPromptDefinesScopeAndAcceptance() async throws {
     let result = try await LocalRewriteEngine().rewrite("帮我开发一个带搜索的历史记录功能")
     #expect(result.title == "拆清需求边界")
@@ -188,6 +216,18 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     ))
     let result = try await provider.rewrite(input: "整理这段话", context: .init(source: "整理这段话"))
     #expect(result.body == "附加指导：\n保留数字和格式\n\n原话：\n整理这段话")
+}
+
+@Test func processProviderPassesExplicitRewriteModeToStandardInput() async throws {
+    let provider = ProcessAgentProvider(configuration: .init(
+        executableURL: URL(fileURLWithPath: "/bin/cat"),
+        timeout: .seconds(2)
+    ))
+    let result = try await provider.rewrite(
+        input: "整理这段话",
+        context: .init(source: "整理这段话", mode: .planning)
+    )
+    #expect(result.body == "目标模式：需求规划\n\n原话：\n整理这段话")
 }
 
 @Test func processProviderRejectsMissingExecutable() async throws {

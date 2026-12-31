@@ -63,6 +63,7 @@ final class MainView: NSView, NSTextViewDelegate {
     private let subtitle = NSTextField(labelWithString: "把大白话变成可执行、可验收的 AI 提示词")
     private let rewriteButton = NSButton(title: "改写提示词", target: nil, action: nil)
     private let modeButton = NSButton(title: "本地", target: nil, action: nil)
+    private let promptModePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let speechButton = NSButton(title: "听写", target: nil, action: nil)
     private let configButton = NSButton(title: "复制配置", target: nil, action: nil)
     private let settingsButton = NSButton(title: "设置", target: nil, action: nil)
@@ -162,6 +163,11 @@ final class MainView: NSView, NSTextViewDelegate {
         styleButton(configButton, secondary: true)
         styleButton(settingsButton, secondary: true)
         styleButton(rewriteButton, secondary: false)
+        promptModePopup.addItems(withTitles: RewriteMode.allCases.map(\.displayName))
+        promptModePopup.selectItem(at: RewriteMode.allCases.firstIndex(of: .automatic) ?? 0)
+        promptModePopup.controlSize = .small
+        promptModePopup.target = self
+        promptModePopup.action = #selector(promptModeChanged(_:))
         rewriteButton.keyEquivalent = "\r"
         rewriteButton.keyEquivalentModifierMask = []
         clearButton.target = self; clearButton.action = #selector(clearInput)
@@ -172,6 +178,7 @@ final class MainView: NSView, NSTextViewDelegate {
         rewriteButton.target = self; rewriteButton.action = #selector(rewrite)
         editorButtons.addArrangedSubview(status)
         editorButtons.addArrangedSubview(NSView())
+        editorButtons.addArrangedSubview(promptModePopup)
         editorButtons.addArrangedSubview(modeButton)
         editorButtons.addArrangedSubview(speechButton)
         editorButtons.addArrangedSubview(configButton)
@@ -293,6 +300,8 @@ final class MainView: NSView, NSTextViewDelegate {
         status.setAccessibilityLabel("当前模式和操作状态")
         modeButton.setAccessibilityLabel("切换本地和联网模式")
         modeButton.setAccessibilityHelp("本地模式不会发送内容，联网模式使用配置的 Agent")
+        promptModePopup.setAccessibilityLabel("提示词目标模式")
+        promptModePopup.setAccessibilityHelp("自动识别或指定工程排查、需求规划、写作润色、资料研究")
         speechButton.setAccessibilityLabel("语音听写")
         configButton.setAccessibilityLabel("复制 Agent 配置提示词")
         settingsButton.setAccessibilityLabel("打开 Agent 设置")
@@ -310,7 +319,7 @@ final class MainView: NSView, NSTextViewDelegate {
 
     private func configureKeyboardNavigation() {
         let focusables: [NSView] = [
-            input, modeButton, speechButton, configButton, settingsButton, clearButton, rewriteButton,
+            input, promptModePopup, modeButton, speechButton, configButton, settingsButton, clearButton, rewriteButton,
             restoreButton, saveResultButton, copyButton, refsButton, historySearch,
             importHistoryButton, exportHistoryButton, deleteHistoryButton, clearHistoryButton, historyTable
         ]
@@ -368,6 +377,17 @@ final class MainView: NSView, NSTextViewDelegate {
         case .codex: return codexProvider
         case .standard: return standardProvider
         }
+    }
+
+    private var selectedRewriteMode: RewriteMode {
+        let modes = RewriteMode.allCases
+        let index = promptModePopup.indexOfSelectedItem
+        guard modes.indices.contains(index) else { return .automatic }
+        return modes[index]
+    }
+
+    @objc private func promptModeChanged(_ sender: NSPopUpButton) {
+        status.stringValue = "目标模式 · \(selectedRewriteMode.displayName)"
     }
 
     private func applyAgentConfiguration(_ configuration: AgentConfiguration) {
@@ -551,14 +571,15 @@ final class MainView: NSView, NSTextViewDelegate {
         let localEngine = engine
         let provider = activeAgentProvider
         let useOnline = onlineMode
-        let context = AgentRequestContext(source: value, history: history)
+        let selectedMode = selectedRewriteMode
+        let context = AgentRequestContext(source: value, history: history, mode: selectedMode)
         let requestToken = UUID()
         rewriteToken = requestToken
         rewriteTask = Task { [weak self] in
             do {
                 let result = useOnline
                     ? try await provider.rewrite(input: value, context: context)
-                    : try await localEngine.rewrite(value)
+                    : try await localEngine.rewrite(value, mode: selectedMode)
                 if Task.isCancelled {
                     DispatchQueue.main.async { [weak self] in self?.finishCancelledRewrite(for: requestToken) }
                     return
@@ -576,7 +597,7 @@ final class MainView: NSView, NSTextViewDelegate {
                     DispatchQueue.main.async { [weak self] in self?.finishCancelledRewrite(for: requestToken) }
                     return
                 }
-                let fallback = localEngine.rewriteSynchronously(value)
+                let fallback = localEngine.rewriteSynchronously(value, mode: selectedMode)
                 DispatchQueue.main.async {
                     guard let self, self.rewriteToken == requestToken else { return }
                     self.rewriteTask = nil

@@ -79,13 +79,13 @@ public final class CodexAgentProvider: AgentProvider, @unchecked Sendable {
         guard isAvailable else { throw ProcessAgentProviderError.missingExecutable }
         let requestID = UUID()
         return try await withTaskCancellationHandler {
-            try await run(source: source, requestID: requestID)
+            try await run(source: source, context: context, requestID: requestID)
         } onCancel: {
             self.stopActiveProcess(for: requestID)
         }
     }
 
-    private func run(source: String, requestID: UUID) async throws -> RewriteResult {
+    private func run(source: String, context: AgentRequestContext, requestID: UUID) async throws -> RewriteResult {
         let timeout = configuration.timeout
         let timeoutComponents = timeout.components
         let timeoutMilliseconds = max(1, Int(timeoutComponents.seconds * 1_000 + timeoutComponents.attoseconds / 1_000_000_000_000_000))
@@ -96,7 +96,7 @@ public final class CodexAgentProvider: AgentProvider, @unchecked Sendable {
                 let worker = Task.detached(priority: .userInitiated) { [configuration, weak self] in
                     guard !state.isFinished else { return }
                     do {
-                        let result = try Self.runProcess(configuration: configuration, source: source, owner: self, requestID: requestID, state: state)
+                        let result = try Self.runProcess(configuration: configuration, source: source, context: context, owner: self, requestID: requestID, state: state)
                         _ = state.finish(.success(result))
                     } catch {
                         _ = state.finish(.failure(error))
@@ -114,7 +114,7 @@ public final class CodexAgentProvider: AgentProvider, @unchecked Sendable {
         }
     }
 
-    private static func runProcess(configuration: CodexAgentConfiguration, source: String, owner: CodexAgentProvider?, requestID: UUID, state: CancellableContinuation) throws -> RewriteResult {
+    private static func runProcess(configuration: CodexAgentConfiguration, source: String, context: AgentRequestContext, owner: CodexAgentProvider?, requestID: UUID, state: CancellableContinuation) throws -> RewriteResult {
         let files = FileManager.default
         let directory = files.temporaryDirectory.appendingPathComponent("promptcraft-codex-\(UUID().uuidString)", isDirectory: true)
         try files.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -156,7 +156,8 @@ public final class CodexAgentProvider: AgentProvider, @unchecked Sendable {
 
         do {
             try state.launchIfActive { try process.run() }
-            let prompt = "请把下面的原话改写成可执行的中文 AI 提示词，只返回符合 schema 的 JSON。原话如下\n\n\(source)\n"
+            let mode = context.mode == .automatic ? "" : "目标模式：\(context.mode.displayName)。"
+            let prompt = "\(mode)请把下面的原话改写成可执行的中文 AI 提示词，只返回符合 schema 的 JSON。原话如下\n\n\(source)\n"
             try stdin.fileHandleForWriting.write(contentsOf: Data(prompt.utf8))
             try stdin.fileHandleForWriting.close()
         } catch {
