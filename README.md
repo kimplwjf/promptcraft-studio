@@ -58,6 +58,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 - [x] Provider configuration prompt export
 - [x] History search, confirmed clear, and JSON file export
 - [x] Two-line history rows with result title and timestamp
+- [x] Markdown export for the current rewrite result
 - [x] Visible history persistence failure feedback without stale task overwrites
 - [x] History JSON import with replacement confirmation and retention cap
 - [x] Cancellable in-flight rewrite requests from the main action button

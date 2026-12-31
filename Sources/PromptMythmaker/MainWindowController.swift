@@ -70,6 +70,7 @@ final class MainView: NSView, NSTextViewDelegate {
     private let referencesView = NSStackView()
     private let outputCard = NSBox()
     private let emptyOutput = NSTextField(labelWithString: "输入一段需求，点击改写")
+    private let saveResultButton = NSButton(title: "保存", target: nil, action: nil)
 
     var inputView: NSTextView { input }
 
@@ -178,11 +179,12 @@ final class MainView: NSView, NSTextViewDelegate {
         let outputTitle = NSTextField(labelWithString: "结果")
         outputTitle.font = .systemFont(ofSize: 16, weight: .semibold); outputTitle.textColor = .white
         outputHeader.addArrangedSubview(outputTitle); outputHeader.addArrangedSubview(NSView())
-        styleButton(copyButton, secondary: true); styleButton(restoreButton, secondary: true); styleButton(refsButton, secondary: true)
+        styleButton(saveResultButton, secondary: true); styleButton(copyButton, secondary: true); styleButton(restoreButton, secondary: true); styleButton(refsButton, secondary: true)
+        saveResultButton.target = self; saveResultButton.action = #selector(saveResult)
         copyButton.target = self; copyButton.action = #selector(copyResult)
         restoreButton.target = self; restoreButton.action = #selector(restoreInput)
         refsButton.target = self; refsButton.action = #selector(showReferences)
-        outputHeader.addArrangedSubview(restoreButton); outputHeader.addArrangedSubview(copyButton); outputHeader.addArrangedSubview(refsButton)
+        outputHeader.addArrangedSubview(restoreButton); outputHeader.addArrangedSubview(saveResultButton); outputHeader.addArrangedSubview(copyButton); outputHeader.addArrangedSubview(refsButton)
         outputStack.addArrangedSubview(outputHeader)
         configureText(output, placeholder: "", fontSize: 16)
         output.isEditable = false
@@ -225,7 +227,7 @@ final class MainView: NSView, NSTextViewDelegate {
         root.addArrangedSubview(historyScroll)
 
         outputCard.bindFrameConstraints()
-        restoreButton.isEnabled = false; copyButton.isEnabled = false; refsButton.isEnabled = false
+        restoreButton.isEnabled = false; saveResultButton.isEnabled = false; copyButton.isEnabled = false; refsButton.isEnabled = false
         configureAccessibility()
     }
 
@@ -246,6 +248,7 @@ final class MainView: NSView, NSTextViewDelegate {
         clearButton.setAccessibilityLabel("清空原话和结果")
         rewriteButton.setAccessibilityLabel("改写提示词")
         copyButton.setAccessibilityLabel("复制改写结果")
+        saveResultButton.setAccessibilityLabel("保存改写结果")
         restoreButton.setAccessibilityLabel("找回原句")
         refsButton.setAccessibilityLabel("查看本次使用的方法")
         exportHistoryButton.setAccessibilityLabel("导出历史 JSON")
@@ -462,7 +465,7 @@ final class MainView: NSView, NSTextViewDelegate {
         currentInput = input
         currentResult = result
         output.string = result.body
-        emptyOutput.isHidden = true; copyButton.isEnabled = !result.body.isEmpty; restoreButton.isEnabled = true; refsButton.isEnabled = !result.references.isEmpty
+        emptyOutput.isHidden = true; saveResultButton.isEnabled = !result.body.isEmpty; copyButton.isEnabled = !result.body.isEmpty; restoreButton.isEnabled = true; refsButton.isEnabled = !result.references.isEmpty
         let item = PromptHistoryItem(input: input, result: result)
         history.insert(item, at: 0)
         if history.count > 20 { history.removeLast() }
@@ -559,6 +562,7 @@ final class MainView: NSView, NSTextViewDelegate {
                     self.output.string = ""
                     self.emptyOutput.isHidden = false
                     self.restoreButton.isEnabled = false
+                    self.saveResultButton.isEnabled = false
                     self.copyButton.isEnabled = false
                     self.refsButton.isEnabled = false
                     self.historyTable.reloadData()
@@ -598,6 +602,7 @@ final class MainView: NSView, NSTextViewDelegate {
                 self.output.string = ""
                 self.emptyOutput.isHidden = false
                 self.restoreButton.isEnabled = false
+                self.saveResultButton.isEnabled = false
                 self.copyButton.isEnabled = false
                 self.refsButton.isEnabled = false
                 self.historyTable.reloadData()
@@ -608,9 +613,35 @@ final class MainView: NSView, NSTextViewDelegate {
         }
     }
 
-    @objc private func clearInput() { input.string = ""; output.string = ""; emptyOutput.isHidden = false; currentInput = ""; currentResult = nil; restoreButton.isEnabled = false; copyButton.isEnabled = false; refsButton.isEnabled = false }
+    @objc private func clearInput() { input.string = ""; output.string = ""; emptyOutput.isHidden = false; currentInput = ""; currentResult = nil; restoreButton.isEnabled = false; saveResultButton.isEnabled = false; copyButton.isEnabled = false; refsButton.isEnabled = false }
     @objc private func restoreInput() { input.string = currentInput; input.window?.makeFirstResponder(input) }
     @objc private func copyResult() { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(output.string, forType: .string); status.stringValue = "已复制结果" }
+    @objc private func saveResult() {
+        guard let result = currentResult, !result.body.isEmpty else { return }
+        let safeTitle = result.title
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+        let filename = (safeTitle.isEmpty ? "promptcraft-result" : safeTitle) + ".md"
+        let panel = NSSavePanel()
+        panel.title = "保存改写结果"
+        panel.nameFieldStringValue = filename
+        panel.allowedContentTypes = [.plainText]
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        var markdown = "# \(result.title)\n\n\(result.body)\n"
+        if !result.references.isEmpty {
+            markdown += "\n## 方法参考\n\n"
+            markdown += result.references.map { "- \($0.title) · \($0.application)" }.joined(separator: "\n")
+            markdown += "\n"
+        }
+        do {
+            try markdown.write(to: url, atomically: true, encoding: .utf8)
+            status.stringValue = "已保存 Markdown"
+        } catch {
+            status.stringValue = "结果保存失败"
+        }
+    }
     @objc private func showReferences() {
         guard let result = currentResult, !result.references.isEmpty else { return }
         let alert = NSAlert(); alert.messageText = "本次使用的方法"
@@ -649,6 +680,7 @@ extension MainView: NSTableViewDataSource, NSTableViewDelegate {
         emptyOutput.isHidden = true
         rewriteButton.isEnabled = !item.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         restoreButton.isEnabled = true
+        saveResultButton.isEnabled = !item.result.body.isEmpty
         copyButton.isEnabled = !item.result.body.isEmpty
         refsButton.isEnabled = !item.result.references.isEmpty
         status.stringValue = "已载入历史记录"
