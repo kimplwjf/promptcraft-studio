@@ -11,11 +11,16 @@ public struct AgentConfiguration: Codable, Equatable, Sendable {
     public let arguments: [String]
     public let additionalGuidance: String
 
-    public init(kind: AgentKind = .codex, path: String = "/opt/homebrew/bin/codex", arguments: [String] = [], additionalGuidance: String = "") {
+    public init(kind: AgentKind = .codex, path: String = AgentConfiguration.defaultCodexPath, arguments: [String] = [], additionalGuidance: String = "") {
         self.kind = kind
         self.path = path
         self.arguments = arguments
         self.additionalGuidance = additionalGuidance
+    }
+
+    public static var defaultCodexPath: String {
+        let candidates = ["/opt/homebrew/bin/codex", "/usr/local/bin/codex"]
+        return candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) ?? candidates[0]
     }
 }
 

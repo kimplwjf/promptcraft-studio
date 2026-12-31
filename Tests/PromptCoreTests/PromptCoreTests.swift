@@ -262,4 +262,5 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     let loaded = try AgentConfigurationStore(fileURL: url).load()
     #expect(loaded.kind == .codex)
     #expect(loaded.arguments.isEmpty)
+    #expect(!loaded.path.isEmpty)
 }
