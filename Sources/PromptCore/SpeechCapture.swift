@@ -34,6 +34,7 @@ public final class SpeechCapture {
     private let audioEngine = AVAudioEngine()
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
+    private var recognitionSessionID = UUID()
 
     public init(locale: Locale = Locale(identifier: "zh-CN")) {
         recognizer = SFSpeechRecognizer(locale: locale) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))!
@@ -64,6 +65,7 @@ public final class SpeechCapture {
 
     public func stop() {
         guard state == .recording else { return }
+        recognitionSessionID = UUID()
         state = .stopping
         recognitionRequest?.endAudio()
         audioEngine.stop()
@@ -76,6 +78,7 @@ public final class SpeechCapture {
 
     public func cancel() {
         guard state == .recording || state == .stopping else { return }
+        recognitionSessionID = UUID()
         recognitionTask?.cancel()
         cleanup()
         state = .idle
@@ -87,6 +90,8 @@ public final class SpeechCapture {
         request.shouldReportPartialResults = true
         request.taskHint = .dictation
         recognitionRequest = request
+        let sessionID = UUID()
+        recognitionSessionID = sessionID
 
         let inputNode = audioEngine.inputNode
         let format = inputNode.outputFormat(forBus: 0)
@@ -100,7 +105,7 @@ public final class SpeechCapture {
         recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
             let transcript = result?.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
             Task { @MainActor [weak self] in
-                guard let self else { return }
+                guard let self, self.recognitionSessionID == sessionID else { return }
                 if let transcript, !transcript.isEmpty { self.onTranscript?(transcript) }
                 if error != nil {
                     self.cleanup()

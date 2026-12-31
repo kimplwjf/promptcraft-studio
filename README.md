@@ -80,6 +80,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 - [x] macOS Mandarin speech capture service
 - [x] Speech capture button and permission guidance in the AppKit UI
 - [x] Microphone and speech-recognition usage descriptions in the app bundle
+- [x] Race-safe speech session callbacks after stopping or cancelling
 - [x] Provider configuration prompt export
 - [x] History search, confirmed clear, and JSON file export
 - [x] Two-line history rows with result title and timestamp
