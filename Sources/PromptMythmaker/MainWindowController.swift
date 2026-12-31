@@ -655,7 +655,12 @@ final class MainView: NSView, NSTextViewDelegate {
         let value = input.string.trimmingCharacters(in: .whitespacesAndNewlines)
         if value != currentInput {
             currentResult = nil
+            output.string = ""
+            emptyOutput.isHidden = false
             refsButton.isEnabled = false
+            saveResultButton.isEnabled = false
+            copyButton.isEnabled = false
+            restoreButton.isEnabled = false
         }
         rewriteButton.isEnabled = !value.isEmpty
     }
