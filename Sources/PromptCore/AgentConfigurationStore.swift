@@ -19,7 +19,14 @@ public struct AgentConfiguration: Codable, Equatable, Sendable {
     }
 
     public static var defaultCodexPath: String {
-        let candidates = ["/opt/homebrew/bin/codex", "/usr/local/bin/codex"]
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let candidates = [
+            "/opt/homebrew/bin/codex",
+            "/usr/local/bin/codex",
+            "\(home)/.local/bin/codex",
+            "\(home)/bin/codex",
+            "/usr/bin/codex"
+        ]
         return candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) ?? candidates[0]
     }
 }
