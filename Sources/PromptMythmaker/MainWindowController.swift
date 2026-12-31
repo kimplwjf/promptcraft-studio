@@ -455,7 +455,7 @@ final class MainView: NSView, NSTextViewDelegate {
             status.stringValue = "固定参数格式无效"
             return
         }
-        let configuration = AgentConfiguration(kind: kind, path: pathField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines), arguments: arguments, additionalGuidance: guidanceField.stringValue)
+        let configuration = AgentConfiguration(kind: kind, path: AgentConfiguration.normalizedExecutablePath(pathField.stringValue), arguments: arguments, additionalGuidance: guidanceField.stringValue)
         guard !configuration.path.isEmpty else { status.stringValue = "Agent 路径不能为空"; return }
         guard FileManager.default.isExecutableFile(atPath: configuration.path) else {
             status.stringValue = "Agent 路径不可执行"

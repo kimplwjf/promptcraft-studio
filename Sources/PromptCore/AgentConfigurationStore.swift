@@ -27,6 +27,13 @@ public struct AgentConfiguration: Codable, Equatable, Sendable {
         )
     }
 
+    /// Trims user input and expands a leading `~` without invoking a shell.
+    public static func normalizedExecutablePath(_ rawPath: String) -> String {
+        let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed == "~" || trimmed.hasPrefix("~/") else { return trimmed }
+        return (trimmed as NSString).expandingTildeInPath
+    }
+
     public static var defaultCodexPath: String {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let candidates = [

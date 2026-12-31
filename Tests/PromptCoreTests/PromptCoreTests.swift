@@ -304,6 +304,13 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     #expect(!loaded.path.isEmpty)
 }
 
+@Test func agentExecutablePathNormalizesTildeAndWhitespace() {
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    #expect(AgentConfiguration.normalizedExecutablePath("  ~/bin/agent  ") == "\(home)/bin/agent")
+    #expect(AgentConfiguration.normalizedExecutablePath("/usr/local/bin/agent") == "/usr/local/bin/agent")
+    #expect(AgentConfiguration.normalizedExecutablePath("   ") == "")
+}
+
 @Test func emptyAgentConfigurationIsReported() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let url = directory.appendingPathComponent("agent.json")
