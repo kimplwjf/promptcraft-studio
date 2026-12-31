@@ -537,7 +537,7 @@ final class MainView: NSView, NSTextViewDelegate {
         case .cancelled:
             return "请求已取消"
         case let .failed(exitCode):
-            return exitCode >= 0 ? "Agent 退出码 (exitCode)" : "Agent 启动失败"
+            return exitCode >= 0 ? "Agent 退出码 \(exitCode)" : "Agent 启动失败"
         case .invalidOutput:
             return "Agent 返回格式无效"
         }
