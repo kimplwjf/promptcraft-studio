@@ -304,6 +304,12 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     #expect(!loaded.path.isEmpty)
 }
 
+@Test func standardAgentConfigurationUsesStandardPathDiscovery() {
+    let configuration = AgentConfiguration(kind: .standard)
+    #expect(configuration.path == AgentConfiguration.defaultStandardPath)
+    #expect(!configuration.path.isEmpty)
+}
+
 @Test func agentArgumentParserPreservesQuotedArguments() throws {
     let arguments = try AgentArgumentParser.parse(#"--profile "local profile" --message 'hello world' path\ with\ spaces"#)
     #expect(arguments == ["--profile", "local profile", "--message", "hello world", "path with spaces"])

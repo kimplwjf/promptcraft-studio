@@ -18,6 +18,15 @@ public struct AgentConfiguration: Codable, Equatable, Sendable {
         self.additionalGuidance = additionalGuidance
     }
 
+    public init(kind: AgentKind, arguments: [String] = [], additionalGuidance: String = "") {
+        self.init(
+            kind: kind,
+            path: kind == .codex ? Self.defaultCodexPath : Self.defaultStandardPath,
+            arguments: arguments,
+            additionalGuidance: additionalGuidance
+        )
+    }
+
     public static var defaultCodexPath: String {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let candidates = [
@@ -28,6 +37,25 @@ public struct AgentConfiguration: Codable, Equatable, Sendable {
             "/usr/bin/codex"
         ]
         return candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) ?? candidates[0]
+    }
+
+    /// Finds a locally installed generic CLI adapter without invoking a shell.
+    /// The fallback remains the historical path so existing configurations keep
+    /// the same behavior when no adapter is installed.
+    public static var defaultStandardPath: String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let searchDirectories = ((ProcessInfo.processInfo.environment["PATH"] ?? "")
+            .split(separator: ":")
+            .map(String.init)
+            + ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin", "\(home)/bin", "/usr/bin"])
+        let names = ["antigravity", "agent"]
+        for directory in searchDirectories where !directory.isEmpty {
+            for name in names {
+                let candidate = URL(fileURLWithPath: directory).appendingPathComponent(name).path
+                if FileManager.default.isExecutableFile(atPath: candidate) { return candidate }
+            }
+        }
+        return "/usr/local/bin/agent"
     }
 }
 
