@@ -299,6 +299,10 @@ final class MainView: NSView, NSTextViewDelegate {
         }
     }
 
+    private var activeAgentName: String {
+        agentConfiguration.kind == .codex ? "Codex CLI" : "标准 Agent"
+    }
+
     private var activeAgentProvider: any AgentProvider {
         switch agentConfiguration.kind {
         case .codex: return codexProvider
@@ -329,7 +333,7 @@ final class MainView: NSView, NSTextViewDelegate {
         }
         onlineMode.toggle()
         modeButton.title = onlineMode ? "联网" : "本地"
-        status.stringValue = onlineMode ? "联网模式 · 失败时回退本地" : "本机模式 · 内容不会离开这台 Mac"
+        status.stringValue = onlineMode ? "联网模式 · (activeAgentName) · 失败时回退本地" : "本机模式 · 内容不会离开这台 Mac"
     }
 
     @objc private func toggleSpeech() {
@@ -402,7 +406,7 @@ final class MainView: NSView, NSTextViewDelegate {
             applyAgentConfiguration(configuration)
             onlineMode = false
             modeButton.title = "本地"
-            status.stringValue = "Agent 设置已保存"
+            status.stringValue = "Agent 设置已保存 · (activeAgentName)"
         } catch {
             status.stringValue = "Agent 设置保存失败"
         }
@@ -437,7 +441,7 @@ final class MainView: NSView, NSTextViewDelegate {
                     self.rewriteTask = nil
                     self.rewriteButton.isEnabled = true
                     self.rewriteButton.title = "改写提示词"
-                    self.status.stringValue = useOnline ? "联网模式 · 改写完成" : "本机模式 · 内容不会离开这台 Mac"
+                    self.status.stringValue = useOnline ? "联网模式 · (self.activeAgentName) · 改写完成" : "本机模式 · 内容不会离开这台 Mac"
                     self.present(result, input: value)
                 }
             } catch {
@@ -703,6 +707,7 @@ extension MainView: NSTableViewDataSource, NSTableViewDelegate {
         ])
         cell.textField = primary
         cell.toolTip = item.input
+        cell.setAccessibilityLabel("\(item.input)，\(item.result.title)，\(historyDateFormatter.string(from: item.createdAt))")
         return cell
     }
 }

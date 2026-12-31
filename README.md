@@ -62,6 +62,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 - [x] Two-line history rows with result title and timestamp
 - [x] Markdown export for the current rewrite result
 - [x] Command-S result save and Command-Shift-E history export shortcuts
+- [x] Active Agent name in mode status and accessible history row labels
 - [x] Visible history persistence failure feedback without stale task overwrites
 - [x] History JSON import with replacement confirmation and retention cap
 - [x] Cancellable in-flight rewrite requests from the main action button
