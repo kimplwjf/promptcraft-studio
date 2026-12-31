@@ -59,8 +59,8 @@ public struct AgentConfiguration: Codable, Equatable, Sendable {
     }
 
     static func discoverStandardPath(searchDirectories: [String], fileManager: FileManager = .default) -> String {
-        for directory in searchDirectories where !directory.isEmpty {
-            for name in ["antigravity", "agent"] {
+        for name in ["antigravity", "agent"] {
+            for directory in searchDirectories where !directory.isEmpty {
                 let candidate = URL(fileURLWithPath: directory).appendingPathComponent(name).path
                 if fileManager.isExecutableFile(atPath: candidate) { return candidate }
             }

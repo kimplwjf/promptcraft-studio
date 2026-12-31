@@ -368,22 +368,26 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
 }
 
 @Test func standardAgentPathDiscoveryPrefersAntigravityAndFallsBackSafely() throws {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: directory) }
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let firstDirectory = root.appendingPathComponent("first")
+    let secondDirectory = root.appendingPathComponent("second")
+    try FileManager.default.createDirectory(at: firstDirectory, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: secondDirectory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
 
-    let antigravity = directory.appendingPathComponent("antigravity")
-    let agent = directory.appendingPathComponent("agent")
+    let antigravity = secondDirectory.appendingPathComponent("antigravity")
+    let agent = firstDirectory.appendingPathComponent("agent")
     try Data("#!/bin/sh\n".utf8).write(to: antigravity)
     try Data("#!/bin/sh\n".utf8).write(to: agent)
     try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: antigravity.path)
     try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: agent.path)
 
-    #expect(AgentConfiguration.discoverStandardPath(searchDirectories: [directory.path]) == antigravity.path)
+    let searchDirectories = [firstDirectory.path, secondDirectory.path]
+    #expect(AgentConfiguration.discoverStandardPath(searchDirectories: searchDirectories) == antigravity.path)
     try FileManager.default.removeItem(at: antigravity)
-    #expect(AgentConfiguration.discoverStandardPath(searchDirectories: [directory.path]) == agent.path)
+    #expect(AgentConfiguration.discoverStandardPath(searchDirectories: searchDirectories) == agent.path)
     try FileManager.default.removeItem(at: agent)
-    #expect(AgentConfiguration.discoverStandardPath(searchDirectories: [directory.path]) == "/usr/local/bin/agent")
+    #expect(AgentConfiguration.discoverStandardPath(searchDirectories: searchDirectories) == "/usr/local/bin/agent")
 }
 
 @Test func agentArgumentParserPreservesQuotedArguments() throws {
