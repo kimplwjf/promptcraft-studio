@@ -45,6 +45,14 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     #expect(result.body.contains("具体处理什么"))
 }
 
+@Test func planningPromptDefinesScopeAndAcceptance() async throws {
+    let result = try await LocalRewriteEngine().rewrite("帮我开发一个带搜索的历史记录功能")
+    #expect(result.title == "拆清需求边界")
+    #expect(result.body.contains("范围"))
+    #expect(result.body.contains("验收"))
+    #expect(result.references.contains(.goalOutcome))
+}
+
 @Test func markdownExporterIncludesReferencesAndSanitizesFilename() {
     let result = RewriteResult(
         title: "性能/排查:方案",

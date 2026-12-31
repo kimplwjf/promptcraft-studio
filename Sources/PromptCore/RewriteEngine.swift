@@ -40,6 +40,10 @@ public struct LocalRewriteEngine: PromptRewriter {
             title = "提炼可核实结论"
             body = researchPrompt(source)
             references = [.raw, .sharpen]
+        } else if isPlanning(source) {
+            title = "拆清需求边界"
+            body = planningPrompt(source)
+            references = [.goalOutcome, .prove, .sharpen]
         } else if isVague(source) {
             return RewriteResult(title: "需要补充", body: "你希望我具体处理什么，并以什么结果作为完成标准？", disposition: .clarification)
         } else {
@@ -80,6 +84,10 @@ public struct LocalRewriteEngine: PromptRewriter {
         text.range(of: #"分析|调研|研究|核实|核对|比较|对比|复盘|证据|来源|总结"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    private func isPlanning(_ text: String) -> Bool {
+        text.range(of: #"需求|功能|项目|开发|实现|搭建|新增|做一个|增加一个|方案"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     private func isVague(_ text: String) -> Bool {
         let normalized = text.replacingOccurrences(of: " ", with: "")
         return ["帮我弄一下", "帮我处理一下", "优化一下", "改一下", "看一下"].contains(normalized)
@@ -109,6 +117,10 @@ public struct LocalRewriteEngine: PromptRewriter {
 
     private func researchPrompt(_ source: String) -> String {
         "从原始材料出发分析「\(source)」，保留时间、口径、指标和排除项。把事实与推测分开，每个关键判断都标出可核对的证据，证据不足的地方明确写成待验证，不补造数据或结论。"
+    }
+
+    private func planningPrompt(_ source: String) -> String {
+        "围绕「\(source)」整理一份可执行的需求方案。先写清目标用户、要解决的问题和最终交付物，再划定本次范围与明确不做的内容。列出关键流程、数据或系统依赖、风险和待确认信息，最后给出可以通过真实操作验收的具体标准。保留原文中的事实、数字、限制和专有名词，不把推测写成已确认需求。"
     }
 
     private func generalPrompt(_ source: String) -> String {

@@ -62,6 +62,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 ## Upgrade status
 
 - [x] Offline rewrite core with method references
+- [x] Requirement planning prompts with scope, dependencies, risks, and acceptance criteria
 - [x] Injectable Agent provider boundary
 - [x] Codex and standard stdin/stdout Agent selection in the native settings UI
 - [x] Automatic Codex path discovery for common Homebrew locations
