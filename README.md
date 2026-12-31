@@ -85,5 +85,6 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 - [x] Accessibility labels for editor, result, history, and action controls
 - [x] Return-to-rewrite keyboard flow from the original input editor
 - [x] Clear stale result actions when the original input changes
+- [x] Tab navigation across the main workflow and Escape cancellation
 - [x] Local ad-hoc signed app bundle with deep verification
 - [ ] Developer ID signing, notarization, and Gatekeeper acceptance

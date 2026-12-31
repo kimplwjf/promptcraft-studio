@@ -233,6 +233,7 @@ final class MainView: NSView, NSTextViewDelegate {
         outputCard.bindFrameConstraints()
         restoreButton.isEnabled = false; saveResultButton.isEnabled = false; copyButton.isEnabled = false; refsButton.isEnabled = false
         configureAccessibility()
+        configureKeyboardNavigation()
     }
 
     override func viewDidMoveToWindow() {
@@ -258,6 +259,18 @@ final class MainView: NSView, NSTextViewDelegate {
         exportHistoryButton.setAccessibilityLabel("导出历史 JSON")
         importHistoryButton.setAccessibilityLabel("导入历史 JSON")
         clearHistoryButton.setAccessibilityLabel("清空历史记录")
+    }
+
+    private func configureKeyboardNavigation() {
+        let focusables: [NSView] = [
+            input, modeButton, speechButton, configButton, settingsButton, clearButton, rewriteButton,
+            restoreButton, saveResultButton, copyButton, refsButton, historySearch,
+            importHistoryButton, exportHistoryButton, clearHistoryButton, historyTable
+        ]
+        for (current, next) in zip(focusables, focusables.dropFirst()) {
+            current.nextKeyView = next
+        }
+        historyTable.nextKeyView = input
     }
 
     private func makeCard(title: String, subtitle: String) -> NSStackView {
@@ -669,6 +682,14 @@ final class MainView: NSView, NSTextViewDelegate {
         guard textView === input, commandSelector == #selector(NSResponder.insertNewline(_:)) else { return false }
         rewrite()
         return true
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        if rewriteTask != nil {
+            rewrite()
+        } else if speechCapture.state == .recording {
+            toggleSpeech()
+        }
     }
 }
 
