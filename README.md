@@ -27,6 +27,8 @@ For a distribution package, run `./script/package_release.sh`. It defaults to an
 
 To re-run local artifact checks without rebuilding, use `./script/verify_release.sh`.
 
+To install the verified App for the current user without administrator privileges, use `./script/install_local.sh`. It installs to `~/Applications` by default. Set `PROMPTCRAFT_INSTALL_DIR` to use another destination during testing.
+
 The public GitHub Actions workflow also uploads the ZIP and checksum as a build artifact for each `main` build.
 
 Pushing a semver tag such as `v0.2.0` also creates a GitHub Release with the ZIP and checksum attached. The release workflow keeps the tag version in the app bundle and uses the workflow run number as the build number.
