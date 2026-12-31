@@ -29,8 +29,12 @@ final class MainWindowController: NSWindowController {
 final class MainView: NSView, NSTextViewDelegate {
     weak var windowController: MainWindowController?
     private let engine = LocalRewriteEngine()
-    private var codexProvider = CodexAgentProvider()
-    private var standardProvider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/usr/local/bin/agent")))
+    private var codexProvider = CodexAgentProvider(configuration: .init(
+        executableURL: URL(fileURLWithPath: AgentConfiguration.defaultCodexPath)
+    ))
+    private var standardProvider = ProcessAgentProvider(configuration: .init(
+        executableURL: URL(fileURLWithPath: AgentConfiguration.defaultStandardPath)
+    ))
     private var agentConfiguration = AgentConfiguration()
     private let agentConfigurationStore = AgentConfigurationStore()
     private let speechCapture = SpeechCapture()

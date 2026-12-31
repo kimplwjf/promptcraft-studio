@@ -310,6 +310,7 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("agent.json")
     let loaded = try AgentConfigurationStore(fileURL: url).load()
     #expect(loaded.kind == .codex)
+    #expect(loaded.path == AgentConfiguration.defaultCodexPath)
     #expect(loaded.arguments.isEmpty)
     #expect(!loaded.path.isEmpty)
 }
