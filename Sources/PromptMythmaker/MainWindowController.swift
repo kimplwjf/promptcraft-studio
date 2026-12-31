@@ -38,6 +38,7 @@ final class MainView: NSView, NSTextViewDelegate {
     private var currentInput = ""
     private var currentResult: RewriteResult?
     private var rewriteTask: Task<Void, Never>?
+    private var historySaveToken = UUID()
     private let historyDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
@@ -435,8 +436,17 @@ final class MainView: NSView, NSTextViewDelegate {
         let item = PromptHistoryItem(input: input, result: result)
         history.insert(item, at: 0)
         if history.count > 20 { history.removeLast() }
+        let saveToken = UUID()
+        historySaveToken = saveToken
         if let historyStore {
-            Task { try? await historyStore.append(input: input, result: result) }
+            Task { @MainActor [weak self, historyStore] in
+                do {
+                    _ = try await historyStore.append(input: input, result: result)
+                } catch {
+                    guard let self, self.historySaveToken == saveToken else { return }
+                    self.status.stringValue = "改写完成，但历史保存失败"
+                }
+            }
         }
         historyTable.reloadData()
     }
@@ -509,6 +519,7 @@ final class MainView: NSView, NSTextViewDelegate {
                 alert.addButton(withTitle: "取消")
                 guard alert.runModal() == .alertFirstButtonReturn else { return }
             }
+            historySaveToken = UUID()
             Task { @MainActor [weak self, historyStore] in
                 do {
                     let saved = try await historyStore.replace(with: imported)
@@ -547,6 +558,7 @@ final class MainView: NSView, NSTextViewDelegate {
             return
         }
         status.stringValue = "正在清空历史…"
+        historySaveToken = UUID()
         Task { @MainActor [weak self, historyStore] in
             do {
                 try await historyStore.removeAll()
