@@ -30,15 +30,15 @@ public final class SpeechCapture {
     public var onTranscript: ((String) -> Void)?
     public var onStateChange: ((SpeechCaptureState) -> Void)?
 
-    private let recognizer: SFSpeechRecognizer
+    private let recognizer: SFSpeechRecognizer?
     private let audioEngine = AVAudioEngine()
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
     private var recognitionSessionID = UUID()
 
     public init(locale: Locale = Locale(identifier: "zh-CN")) {
-        recognizer = SFSpeechRecognizer(locale: locale) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))!
-        recognizer.defaultTaskHint = .dictation
+        recognizer = SFSpeechRecognizer(locale: locale) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+        recognizer?.defaultTaskHint = .dictation
     }
 
     public func start() async throws {
@@ -51,7 +51,7 @@ public final class SpeechCapture {
             guard await AVCaptureDevice.requestAccess(for: .audio) else {
                 throw SpeechCaptureError.microphonePermissionDenied
             }
-            guard recognizer.isAvailable else {
+            guard let recognizer, recognizer.isAvailable else {
                 throw SpeechCaptureError.recognizerUnavailable
             }
             try beginRecognition()
@@ -90,6 +90,7 @@ public final class SpeechCapture {
         request.shouldReportPartialResults = true
         request.taskHint = .dictation
         recognitionRequest = request
+        guard let recognizer else { throw SpeechCaptureError.recognizerUnavailable }
         let sessionID = UUID()
         recognitionSessionID = sessionID
 
