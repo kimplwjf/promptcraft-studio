@@ -87,6 +87,23 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     }
 }
 
+@Test func historyStoreReplacesAndCapsImportedItems() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let fileURL = directory.appendingPathComponent("history.json")
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = try PromptHistoryStore(fileURL: fileURL, maximumItems: 2)
+    let items = (0..<3).map { index in
+        PromptHistoryItem(input: "输入 " + String(index), result: RewriteResult(title: "结果", body: "正文 " + String(index), disposition: .rewritten))
+    }
+
+    let saved = try await store.replace(with: items)
+
+    #expect(saved.count == 2)
+    #expect(saved.map(\.input) == ["输入 0", "输入 1"])
+    let restored = try PromptHistoryStore(fileURL: fileURL, maximumItems: 2)
+    #expect(await restored.all().map(\.input) == ["输入 0", "输入 1"])
+}
+
 @Test func processProviderReadsStandardOutputWithoutShell() async throws {
     let provider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/bin/cat"), timeout: .seconds(2)))
     let result = try await provider.rewrite(input: "保留这句话", context: .init(source: "保留这句话"))

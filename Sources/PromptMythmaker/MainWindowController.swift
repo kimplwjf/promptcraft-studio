@@ -55,6 +55,7 @@ final class MainView: NSView, NSTextViewDelegate {
     private let historyTable = NSTableView()
     private let historySearch = NSSearchField()
     private let exportHistoryButton = NSButton(title: "导出", target: nil, action: nil)
+    private let importHistoryButton = NSButton(title: "导入", target: nil, action: nil)
     private let clearHistoryButton = NSButton(title: "清空历史", target: nil, action: nil)
     private let historyScroll = NSScrollView()
     private let referencesView = NSStackView()
@@ -195,10 +196,12 @@ final class MainView: NSView, NSTextViewDelegate {
         historySearch.sendsSearchStringImmediately = true
         historySearch.target = self; historySearch.action = #selector(filterHistory)
         styleButton(exportHistoryButton, secondary: true)
+        styleButton(importHistoryButton, secondary: true)
         styleButton(clearHistoryButton, secondary: true)
         exportHistoryButton.target = self; exportHistoryButton.action = #selector(exportHistory)
+        importHistoryButton.target = self; importHistoryButton.action = #selector(importHistory)
         clearHistoryButton.target = self; clearHistoryButton.action = #selector(clearHistory)
-        let historyHeader = NSStackView(views: [historyTitle, NSView(), historySearch, exportHistoryButton, clearHistoryButton])
+        let historyHeader = NSStackView(views: [historyTitle, NSView(), historySearch, importHistoryButton, exportHistoryButton, clearHistoryButton])
         historyHeader.spacing = 8
         root.addArrangedSubview(historyHeader)
         historyTable.headerView = nil
@@ -238,6 +241,7 @@ final class MainView: NSView, NSTextViewDelegate {
         restoreButton.setAccessibilityLabel("找回原句")
         refsButton.setAccessibilityLabel("查看本次使用的方法")
         exportHistoryButton.setAccessibilityLabel("导出历史 JSON")
+        importHistoryButton.setAccessibilityLabel("导入历史 JSON")
         clearHistoryButton.setAccessibilityLabel("清空历史记录")
     }
 
@@ -445,6 +449,50 @@ final class MainView: NSView, NSTextViewDelegate {
             status.stringValue = "已导出历史 JSON"
         } catch {
             status.stringValue = "历史导出失败"
+        }
+    }
+
+    @objc private func importHistory() {
+        let panel = NSOpenPanel()
+        panel.title = "导入历史 JSON"
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let imported = try decoder.decode([PromptHistoryItem].self, from: Data(contentsOf: url))
+            guard let historyStore else {
+                status.stringValue = "历史导入失败"
+                return
+            }
+            if !history.isEmpty {
+                let alert = NSAlert()
+                alert.messageText = "替换当前历史记录？"
+                alert.informativeText = "导入会替换当前的历史记录，当前内容已经导出后再继续。"
+                alert.addButton(withTitle: "继续导入")
+                alert.addButton(withTitle: "取消")
+                guard alert.runModal() == .alertFirstButtonReturn else { return }
+            }
+            Task { @MainActor [weak self, historyStore] in
+                do {
+                    let saved = try await historyStore.replace(with: imported)
+                    guard let self else { return }
+                    self.history = saved
+                    self.currentResult = nil
+                    self.output.string = ""
+                    self.emptyOutput.isHidden = false
+                    self.restoreButton.isEnabled = false
+                    self.copyButton.isEnabled = false
+                    self.refsButton.isEnabled = false
+                    self.historyTable.reloadData()
+                    self.status.stringValue = "已导入历史记录（最多保留 20 条）"
+                } catch {
+                    self?.status.stringValue = "历史导入失败"
+                }
+            }
+        } catch {
+            status.stringValue = "历史 JSON 无法读取"
         }
     }
 

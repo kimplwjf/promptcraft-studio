@@ -32,6 +32,13 @@ public actor PromptHistoryStore {
         try persist()
     }
 
+    @discardableResult
+    public func replace(with replacement: [PromptHistoryItem]) throws -> [PromptHistoryItem] {
+        items = Array(replacement.prefix(maximumItems))
+        try persist()
+        return items
+    }
+
     public func remove(id: UUID) throws {
         items.removeAll { $0.id == id }
         try persist()
