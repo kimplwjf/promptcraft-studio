@@ -15,12 +15,14 @@ public struct ProcessAgentProviderConfiguration: Sendable, Equatable {
     public let arguments: [String]
     public let timeout: Duration
     public let structuredOutput: Bool
+    public let additionalGuidance: String
 
-    public init(executableURL: URL, arguments: [String] = [], timeout: Duration = .seconds(90), structuredOutput: Bool = false) {
+    public init(executableURL: URL, arguments: [String] = [], timeout: Duration = .seconds(90), structuredOutput: Bool = false, additionalGuidance: String = "") {
         self.executableURL = executableURL
         self.arguments = arguments
         self.timeout = timeout
         self.structuredOutput = structuredOutput
+        self.additionalGuidance = additionalGuidance
     }
 }
 
@@ -159,7 +161,10 @@ public final class ProcessAgentProvider: AgentProvider, @unchecked Sendable {
 
         do {
             try state.launchIfActive { try process.run() }
-            try inputPipe.fileHandleForWriting.write(contentsOf: Data(source.utf8))
+            let prompt = configuration.additionalGuidance.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? source
+                : "附加指导：\n\(configuration.additionalGuidance)\n\n原话：\n\(source)"
+            try inputPipe.fileHandleForWriting.write(contentsOf: Data(prompt.utf8))
             try inputPipe.fileHandleForWriting.close()
         } catch {
             stop(process)

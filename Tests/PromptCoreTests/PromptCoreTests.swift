@@ -168,6 +168,16 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     #expect(result.disposition == .unchanged)
 }
 
+@Test func processProviderPassesAdditionalGuidanceToStandardInput() async throws {
+    let provider = ProcessAgentProvider(configuration: .init(
+        executableURL: URL(fileURLWithPath: "/bin/cat"),
+        timeout: .seconds(2),
+        additionalGuidance: "保留数字和格式"
+    ))
+    let result = try await provider.rewrite(input: "整理这段话", context: .init(source: "整理这段话"))
+    #expect(result.body == "附加指导：\n保留数字和格式\n\n原话：\n整理这段话")
+}
+
 @Test func processProviderRejectsMissingExecutable() async throws {
     let provider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/tmp/no-such-prompt-agent")))
     #expect(!provider.isAvailable)

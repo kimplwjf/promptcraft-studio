@@ -348,7 +348,8 @@ final class MainView: NSView, NSTextViewDelegate {
         standardProvider = ProcessAgentProvider(configuration: ProcessAgentProviderConfiguration(
             executableURL: URL(fileURLWithPath: configuration.path),
             arguments: configuration.arguments,
-            structuredOutput: false
+            structuredOutput: false,
+            additionalGuidance: configuration.additionalGuidance
         ))
     }
 
