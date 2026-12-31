@@ -400,6 +400,10 @@ final class MainView: NSView, NSTextViewDelegate {
         let arguments = argumentsField.stringValue.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         let configuration = AgentConfiguration(kind: kind, path: pathField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines), arguments: arguments, additionalGuidance: guidanceField.stringValue)
         guard !configuration.path.isEmpty else { status.stringValue = "Agent 路径不能为空"; return }
+        guard FileManager.default.isExecutableFile(atPath: configuration.path) else {
+            status.stringValue = "Agent 路径不可执行"
+            return
+        }
         do {
             try agentConfigurationStore.save(configuration)
             agentConfiguration = configuration
