@@ -181,6 +181,8 @@ final class MainView: NSView, NSTextViewDelegate {
         outputHeader.addArrangedSubview(outputTitle); outputHeader.addArrangedSubview(NSView())
         styleButton(saveResultButton, secondary: true); styleButton(copyButton, secondary: true); styleButton(restoreButton, secondary: true); styleButton(refsButton, secondary: true)
         saveResultButton.target = self; saveResultButton.action = #selector(saveResult)
+        saveResultButton.keyEquivalent = "s"
+        saveResultButton.keyEquivalentModifierMask = [.command]
         copyButton.target = self; copyButton.action = #selector(copyResult)
         restoreButton.target = self; restoreButton.action = #selector(restoreInput)
         refsButton.target = self; refsButton.action = #selector(showReferences)
@@ -207,6 +209,8 @@ final class MainView: NSView, NSTextViewDelegate {
         styleButton(importHistoryButton, secondary: true)
         styleButton(clearHistoryButton, secondary: true)
         exportHistoryButton.target = self; exportHistoryButton.action = #selector(exportHistory)
+        exportHistoryButton.keyEquivalent = "e"
+        exportHistoryButton.keyEquivalentModifierMask = [.command, .shift]
         importHistoryButton.target = self; importHistoryButton.action = #selector(importHistory)
         clearHistoryButton.target = self; clearHistoryButton.action = #selector(clearHistory)
         let historyHeader = NSStackView(views: [historyTitle, NSView(), historySearch, importHistoryButton, exportHistoryButton, clearHistoryButton])
