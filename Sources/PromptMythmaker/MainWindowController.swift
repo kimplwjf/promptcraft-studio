@@ -48,6 +48,7 @@ final class MainView: NSView, NSTextViewDelegate {
     private weak var agentPathFieldDuringSettings: NSTextField?
     private var historySaveToken = UUID()
     private var agentConfigurationWarning: String?
+    private var historyStoreWarning: String?
     private let historyDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
@@ -87,7 +88,11 @@ final class MainView: NSView, NSTextViewDelegate {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.backgroundColor = NSColor(calibratedRed: 0.055, green: 0.047, blue: 0.075, alpha: 1).cgColor
-        historyStore = try? PromptHistoryStore()
+        do {
+            historyStore = try PromptHistoryStore()
+        } catch {
+            historyStoreWarning = "历史记录无法读取，已保留原文件"
+        }
         do {
             let savedConfiguration = try agentConfigurationStore.load()
             agentConfiguration = savedConfiguration
@@ -113,6 +118,8 @@ final class MainView: NSView, NSTextViewDelegate {
         buildView()
         if let agentConfigurationWarning {
             status.stringValue = agentConfigurationWarning
+        } else if let historyStoreWarning {
+            status.stringValue = historyStoreWarning
         }
         loadPersistedHistory()
     }

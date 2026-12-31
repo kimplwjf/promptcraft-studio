@@ -128,6 +128,18 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     }
 }
 
+@Test func historyStoreRejectsMalformedJSON() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let fileURL = directory.appendingPathComponent("history.json")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try Data("{invalid".utf8).write(to: fileURL)
+
+    #expect(throws: DecodingError.self) {
+        _ = try PromptHistoryStore(fileURL: fileURL)
+    }
+}
+
 @Test func historyStoreReplacesAndCapsImportedItems() async throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let fileURL = directory.appendingPathComponent("history.json")
