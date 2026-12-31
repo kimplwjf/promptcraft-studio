@@ -48,11 +48,14 @@ public struct AgentConfiguration: Codable, Equatable, Sendable {
             .split(separator: ":")
             .map(String.init)
             + ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin", "\(home)/bin", "/usr/bin"])
-        let names = ["antigravity", "agent"]
+        return discoverStandardPath(searchDirectories: searchDirectories)
+    }
+
+    static func discoverStandardPath(searchDirectories: [String], fileManager: FileManager = .default) -> String {
         for directory in searchDirectories where !directory.isEmpty {
-            for name in names {
+            for name in ["antigravity", "agent"] {
                 let candidate = URL(fileURLWithPath: directory).appendingPathComponent(name).path
-                if FileManager.default.isExecutableFile(atPath: candidate) { return candidate }
+                if fileManager.isExecutableFile(atPath: candidate) { return candidate }
             }
         }
         return "/usr/local/bin/agent"

@@ -310,6 +310,25 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     #expect(!configuration.path.isEmpty)
 }
 
+@Test func standardAgentPathDiscoveryPrefersAntigravityAndFallsBackSafely() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    let antigravity = directory.appendingPathComponent("antigravity")
+    let agent = directory.appendingPathComponent("agent")
+    try Data("#!/bin/sh\n".utf8).write(to: antigravity)
+    try Data("#!/bin/sh\n".utf8).write(to: agent)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: antigravity.path)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: agent.path)
+
+    #expect(AgentConfiguration.discoverStandardPath(searchDirectories: [directory.path]) == antigravity.path)
+    try FileManager.default.removeItem(at: antigravity)
+    #expect(AgentConfiguration.discoverStandardPath(searchDirectories: [directory.path]) == agent.path)
+    try FileManager.default.removeItem(at: agent)
+    #expect(AgentConfiguration.discoverStandardPath(searchDirectories: [directory.path]) == "/usr/local/bin/agent")
+}
+
 @Test func agentArgumentParserPreservesQuotedArguments() throws {
     let arguments = try AgentArgumentParser.parse(#"--profile "local profile" --message 'hello world' path\ with\ spaces"#)
     #expect(arguments == ["--profile", "local profile", "--message", "hello world", "path with spaces"])
