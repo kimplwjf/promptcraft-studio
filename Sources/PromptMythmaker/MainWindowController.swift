@@ -580,7 +580,10 @@ final class MainView: NSView, NSTextViewDelegate {
             let items = await historyStore.all()
             DispatchQueue.main.async {
                 guard let self, !items.isEmpty else { return }
-                self.history = Array(items.prefix(20))
+                let merged = (self.history + items).reduce(into: [UUID: PromptHistoryItem]()) { result, item in
+                    result[item.id] = item
+                }
+                self.history = merged.values.sorted { $0.createdAt > $1.createdAt }.prefix(20).map { $0 }
                 self.historyTable.reloadData()
             }
         }
