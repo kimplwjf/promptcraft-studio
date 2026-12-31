@@ -72,6 +72,7 @@ final class MainView: NSView, NSTextViewDelegate {
     private let refsButton = NSButton(title: "查看方法", target: nil, action: nil)
     private let historyTable = NSTableView()
     private let historySearch = NSSearchField()
+    private let historyWarningLabel = NSTextField(labelWithString: "")
     private let exportHistoryButton = NSButton(title: "导出", target: nil, action: nil)
     private let importHistoryButton = NSButton(title: "导入", target: nil, action: nil)
     private let deleteHistoryButton = NSButton(title: "删除所选", target: nil, action: nil)
@@ -243,6 +244,17 @@ final class MainView: NSView, NSTextViewDelegate {
         let historyHeader = NSStackView(views: [historyTitle, NSView(), historySearch, importHistoryButton, exportHistoryButton, deleteHistoryButton, clearHistoryButton])
         historyHeader.spacing = 8
         root.addArrangedSubview(historyHeader)
+        historyWarningLabel.font = .systemFont(ofSize: 11)
+        historyWarningLabel.textColor = NSColor.systemOrange.withAlphaComponent(0.9)
+        historyWarningLabel.lineBreakMode = .byWordWrapping
+        historyWarningLabel.setAccessibilityLabel("历史记录状态")
+        historyWarningLabel.setAccessibilityHelp("历史存储不可用时显示原因，修复前不会保存新的历史记录")
+        if let historyStoreWarning {
+            historyWarningLabel.stringValue = historyStoreWarning
+        } else {
+            historyWarningLabel.isHidden = true
+        }
+        root.addArrangedSubview(historyWarningLabel)
         historyTable.headerView = nil
         historyTable.delegate = self
         historyTable.dataSource = self
