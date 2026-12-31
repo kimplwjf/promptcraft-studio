@@ -618,6 +618,8 @@ final class MainView: NSView, NSTextViewDelegate {
                     self.status.stringValue = "改写完成，但历史保存失败"
                 }
             }
+        } else {
+            status.stringValue = "改写完成，历史未保存（请修复历史文件）"
         }
         historyTable.reloadData()
     }
