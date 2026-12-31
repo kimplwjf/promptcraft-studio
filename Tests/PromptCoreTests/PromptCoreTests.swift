@@ -45,6 +45,23 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     #expect(result.body.contains("具体处理什么"))
 }
 
+@Test func markdownExporterIncludesReferencesAndSanitizesFilename() {
+    let result = RewriteResult(
+        title: "性能/排查:方案",
+        body: "先测量页面响应时间。",
+        disposition: .rewritten,
+        references: [Reference.benchmark]
+    )
+
+    let markdown = RewriteMarkdownExporter.render(result)
+
+    #expect(RewriteMarkdownExporter.filename(for: result) == "性能-排查-方案.md")
+    #expect(markdown.contains("# 性能/排查:方案"))
+    #expect(markdown.contains("先测量页面响应时间。"))
+    #expect(markdown.contains("## 方法参考"))
+    #expect(markdown.contains("- 实测性能"))
+}
+
 @Test func agentServiceAcceptsInjectedProvider() async throws {
     struct StubProvider: AgentProvider {
         func rewrite(input: String, context: AgentRequestContext) async throws -> RewriteResult {

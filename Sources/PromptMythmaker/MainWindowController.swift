@@ -622,25 +622,14 @@ final class MainView: NSView, NSTextViewDelegate {
     @objc private func copyResult() { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(output.string, forType: .string); status.stringValue = "已复制结果" }
     @objc private func saveResult() {
         guard let result = currentResult, !result.body.isEmpty else { return }
-        let safeTitle = result.title
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "/", with: "-")
-            .replacingOccurrences(of: ":", with: "-")
-        let filename = (safeTitle.isEmpty ? "promptcraft-result" : safeTitle) + ".md"
         let panel = NSSavePanel()
         panel.title = "保存改写结果"
-        panel.nameFieldStringValue = filename
+        panel.nameFieldStringValue = RewriteMarkdownExporter.filename(for: result)
         panel.allowedContentTypes = [.plainText]
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        var markdown = "# \(result.title)\n\n\(result.body)\n"
-        if !result.references.isEmpty {
-            markdown += "\n## 方法参考\n\n"
-            markdown += result.references.map { "- \($0.title) · \($0.application)" }.joined(separator: "\n")
-            markdown += "\n"
-        }
         do {
-            try markdown.write(to: url, atomically: true, encoding: .utf8)
+            try RewriteMarkdownExporter.render(result).write(to: url, atomically: true, encoding: .utf8)
             status.stringValue = "已保存 Markdown"
         } catch {
             status.stringValue = "结果保存失败"
