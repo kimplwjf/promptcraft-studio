@@ -235,7 +235,7 @@ final class MainView: NSView, NSTextViewDelegate {
         root.addArrangedSubview(historyScroll)
 
         outputCard.bindFrameConstraints()
-        restoreButton.isEnabled = false; saveResultButton.isEnabled = false; copyButton.isEnabled = false; refsButton.isEnabled = false
+        restoreButton.isEnabled = false; saveResultButton.isEnabled = false; copyButton.isEnabled = false; refsButton.isEnabled = false; deleteHistoryButton.isEnabled = false
         configureAccessibility()
         configureKeyboardNavigation()
     }
@@ -600,7 +600,10 @@ final class MainView: NSView, NSTextViewDelegate {
         }
     }
 
-    @objc private func filterHistory() { historyTable.reloadData() }
+    @objc private func filterHistory() {
+        historyTable.reloadData()
+        deleteHistoryButton.isEnabled = historyTable.selectedRow >= 0 && historyTable.selectedRow < filteredHistory.count
+    }
 
     @objc private func exportHistory() {
         let encoder = JSONEncoder()
@@ -661,6 +664,7 @@ final class MainView: NSView, NSTextViewDelegate {
                     self.saveResultButton.isEnabled = false
                     self.copyButton.isEnabled = false
                     self.refsButton.isEnabled = false
+                    self.deleteHistoryButton.isEnabled = false
                     self.historyTable.reloadData()
                     self.status.stringValue = "已导入历史记录（最多保留 20 条）"
                 } catch {
@@ -701,6 +705,7 @@ final class MainView: NSView, NSTextViewDelegate {
                 self.saveResultButton.isEnabled = false
                 self.copyButton.isEnabled = false
                 self.refsButton.isEnabled = false
+                self.deleteHistoryButton.isEnabled = false
                 self.historyTable.reloadData()
                 self.status.stringValue = "历史已清空"
             } catch {
@@ -733,6 +738,7 @@ final class MainView: NSView, NSTextViewDelegate {
                 guard let self else { return }
                 self.history.removeAll { $0.id == item.id }
                 self.historyTable.deselectAll(nil)
+                self.deleteHistoryButton.isEnabled = false
                 self.historyTable.reloadData()
                 self.status.stringValue = "已删除历史记录"
             } catch {
@@ -813,6 +819,7 @@ extension MainView: NSTableViewDataSource, NSTableViewDelegate {
         saveResultButton.isEnabled = !item.result.body.isEmpty
         copyButton.isEnabled = !item.result.body.isEmpty
         refsButton.isEnabled = !item.result.references.isEmpty
+        deleteHistoryButton.isEnabled = true
         status.stringValue = "已载入历史记录"
     }
 
