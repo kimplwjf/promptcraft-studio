@@ -17,13 +17,25 @@ final class MainWindowController: NSWindowController {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    func focusInput() {
+        guard let mainView = window?.contentView as? MainView else { return }
+        window?.makeFirstResponder(mainView.inputView)
+    }
 }
 
 final class MainView: NSView, NSTextViewDelegate {
     weak var windowController: MainWindowController?
     private let engine = LocalRewriteEngine()
+    private var codexProvider = CodexAgentProvider()
+    private var agentConfiguration = AgentConfiguration()
+    private let agentConfigurationStore = AgentConfigurationStore()
+    private let speechCapture = SpeechCapture()
+    private var onlineMode = false
+    private var historyStore: PromptHistoryStore?
     private var history: [PromptHistoryItem] = []
     private var currentInput = ""
+    private var currentResult: RewriteResult?
 
     private let input = NSTextView()
     private let output = NSTextView()
@@ -31,21 +43,52 @@ final class MainView: NSView, NSTextViewDelegate {
     private let titleLabel = NSTextField(labelWithString: "PromptCraft Studio")
     private let subtitle = NSTextField(labelWithString: "把大白话变成可执行、可验收的 AI 提示词")
     private let rewriteButton = NSButton(title: "改写提示词", target: nil, action: nil)
+    private let modeButton = NSButton(title: "本地", target: nil, action: nil)
+    private let speechButton = NSButton(title: "听写", target: nil, action: nil)
+    private let configButton = NSButton(title: "复制配置", target: nil, action: nil)
+    private let settingsButton = NSButton(title: "设置", target: nil, action: nil)
     private let clearButton = NSButton(title: "清空", target: nil, action: nil)
     private let copyButton = NSButton(title: "复制结果", target: nil, action: nil)
     private let restoreButton = NSButton(title: "找回原句", target: nil, action: nil)
     private let refsButton = NSButton(title: "查看方法", target: nil, action: nil)
     private let historyTable = NSTableView()
+    private let historySearch = NSSearchField()
+    private let exportHistoryButton = NSButton(title: "导出", target: nil, action: nil)
+    private let clearHistoryButton = NSButton(title: "清空历史", target: nil, action: nil)
     private let historyScroll = NSScrollView()
     private let referencesView = NSStackView()
     private let outputCard = NSBox()
     private let emptyOutput = NSTextField(labelWithString: "输入一段需求，点击改写")
 
+    var inputView: NSTextView { input }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.backgroundColor = NSColor(calibratedRed: 0.055, green: 0.047, blue: 0.075, alpha: 1).cgColor
+        historyStore = try? PromptHistoryStore()
+        if let savedConfiguration = try? agentConfigurationStore.load() {
+            agentConfiguration = savedConfiguration
+            codexProvider = CodexAgentProvider(configuration: CodexAgentConfiguration(
+                executableURL: URL(fileURLWithPath: savedConfiguration.path),
+                additionalGuidance: savedConfiguration.additionalGuidance
+            ))
+        }
+        speechCapture.onTranscript = { [weak self] transcript in
+            guard let self else { return }
+            self.input.string = transcript
+            self.rewriteButton.isEnabled = !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        speechCapture.onStateChange = { [weak self] state in
+            guard let self else { return }
+            if case .failed = state {
+                self.speechButton.isEnabled = true
+                self.speechButton.title = "听写"
+                self.status.stringValue = "语音输入不可用"
+            }
+        }
         buildView()
+        loadPersistedHistory()
     }
 
     @available(*, unavailable)
@@ -74,17 +117,31 @@ final class MainView: NSView, NSTextViewDelegate {
 
         let editor = makeCard(title: "原话", subtitle: "先说你真正想做什么，保留数字、限制和最后一次改口")
         configureText(input, placeholder: "例如：这个页面有点卡，帮我找找原因", fontSize: 17)
+        input.setAccessibilityLabel("原话输入")
+        input.setAccessibilityHelp("输入想要改写的需求，保留数字、限制和最后一次明确纠正")
         editor.addArrangedSubview(input)
         let editorButtons = NSStackView()
         editorButtons.spacing = 8
         styleButton(clearButton, secondary: true)
+        styleButton(modeButton, secondary: true)
+        styleButton(speechButton, secondary: true)
+        styleButton(configButton, secondary: true)
+        styleButton(settingsButton, secondary: true)
         styleButton(rewriteButton, secondary: false)
         rewriteButton.keyEquivalent = "\r"
         rewriteButton.keyEquivalentModifierMask = []
         clearButton.target = self; clearButton.action = #selector(clearInput)
+        modeButton.target = self; modeButton.action = #selector(toggleMode)
+        speechButton.target = self; speechButton.action = #selector(toggleSpeech)
+        configButton.target = self; configButton.action = #selector(copyConfigurationPrompt)
+        settingsButton.target = self; settingsButton.action = #selector(showAgentSettings)
         rewriteButton.target = self; rewriteButton.action = #selector(rewrite)
         editorButtons.addArrangedSubview(status)
         editorButtons.addArrangedSubview(NSView())
+        editorButtons.addArrangedSubview(modeButton)
+        editorButtons.addArrangedSubview(speechButton)
+        editorButtons.addArrangedSubview(configButton)
+        editorButtons.addArrangedSubview(settingsButton)
         editorButtons.addArrangedSubview(clearButton)
         editorButtons.addArrangedSubview(rewriteButton)
         editor.addArrangedSubview(editorButtons)
@@ -122,17 +179,32 @@ final class MainView: NSView, NSTextViewDelegate {
         configureText(output, placeholder: "", fontSize: 16)
         output.isEditable = false
         outputStack.addArrangedSubview(output)
+        output.setAccessibilityLabel("改写结果")
+        output.setAccessibilityHelp("显示可执行、可验收的提示词结果")
         emptyOutput.textColor = NSColor.white.withAlphaComponent(0.35)
         emptyOutput.font = .systemFont(ofSize: 15)
         outputStack.addArrangedSubview(emptyOutput)
         root.addArrangedSubview(outputCard)
 
-        let historyHeader = NSTextField(labelWithString: "最近改写")
-        historyHeader.font = .systemFont(ofSize: 15, weight: .semibold); historyHeader.textColor = .white
+        let historyTitle = NSTextField(labelWithString: "最近改写")
+        historyTitle.font = .systemFont(ofSize: 15, weight: .semibold); historyTitle.textColor = .white
+        historySearch.placeholderString = "搜索历史"
+        historySearch.setAccessibilityLabel("搜索历史")
+        historySearch.setAccessibilityHelp("按原话或改写结果筛选历史记录")
+        historySearch.sendsSearchStringImmediately = true
+        historySearch.target = self; historySearch.action = #selector(filterHistory)
+        styleButton(exportHistoryButton, secondary: true)
+        styleButton(clearHistoryButton, secondary: true)
+        exportHistoryButton.target = self; exportHistoryButton.action = #selector(exportHistory)
+        clearHistoryButton.target = self; clearHistoryButton.action = #selector(clearHistory)
+        let historyHeader = NSStackView(views: [historyTitle, NSView(), historySearch, exportHistoryButton, clearHistoryButton])
+        historyHeader.spacing = 8
         root.addArrangedSubview(historyHeader)
         historyTable.headerView = nil
         historyTable.delegate = self
         historyTable.dataSource = self
+        historyTable.setAccessibilityLabel("最近改写历史")
+        historyTable.setAccessibilityHelp("选择一条历史记录查看原话")
         historyTable.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("history")))
         historyScroll.documentView = historyTable
         historyScroll.hasVerticalScroller = true
@@ -142,6 +214,30 @@ final class MainView: NSView, NSTextViewDelegate {
 
         outputCard.bindFrameConstraints()
         restoreButton.isEnabled = false; copyButton.isEnabled = false; refsButton.isEnabled = false
+        configureAccessibility()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard let window else { return }
+        window.defaultButtonCell = rewriteButton.cell as? NSButtonCell
+        window.initialFirstResponder = input
+    }
+
+    private func configureAccessibility() {
+        status.setAccessibilityLabel("当前模式和操作状态")
+        modeButton.setAccessibilityLabel("切换本地和联网模式")
+        modeButton.setAccessibilityHelp("本地模式不会发送内容，联网模式使用配置的 Agent")
+        speechButton.setAccessibilityLabel("语音听写")
+        configButton.setAccessibilityLabel("复制 Agent 配置提示词")
+        settingsButton.setAccessibilityLabel("打开 Agent 设置")
+        clearButton.setAccessibilityLabel("清空原话和结果")
+        rewriteButton.setAccessibilityLabel("改写提示词")
+        copyButton.setAccessibilityLabel("复制改写结果")
+        restoreButton.setAccessibilityLabel("找回原句")
+        refsButton.setAccessibilityLabel("查看本次使用的方法")
+        exportHistoryButton.setAccessibilityLabel("导出历史 JSON")
+        clearHistoryButton.setAccessibilityLabel("清空历史记录")
     }
 
     private func makeCard(title: String, subtitle: String) -> NSStackView {
@@ -167,45 +263,237 @@ final class MainView: NSView, NSTextViewDelegate {
         if secondary { button.contentTintColor = NSColor.white.withAlphaComponent(0.75) }
     }
 
+    func setInputText(_ text: String, rewriteImmediately: Bool = false) {
+        input.string = text
+        currentInput = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        currentResult = nil
+        refsButton.isEnabled = false
+        rewriteButton.isEnabled = !currentInput.isEmpty
+        if rewriteImmediately, !currentInput.isEmpty { rewrite() }
+    }
+
+    @objc private func toggleMode() {
+        guard codexProvider.isAvailable else {
+            let alert = NSAlert()
+            alert.messageText = "未找到 Codex CLI"
+            alert.informativeText = "请先在本机安装并登录 Codex CLI。当前仍使用本地改写。"
+            alert.addButton(withTitle: "知道了")
+            alert.runModal()
+            return
+        }
+        onlineMode.toggle()
+        modeButton.title = onlineMode ? "联网" : "本地"
+        status.stringValue = onlineMode ? "联网模式 · 失败时回退本地" : "本机模式 · 内容不会离开这台 Mac"
+    }
+
+    @objc private func toggleSpeech() {
+        if speechCapture.state == .recording {
+            speechCapture.stop()
+            speechButton.title = "听写"
+            status.stringValue = "本机模式 · 内容不会离开这台 Mac"
+            return
+        }
+        speechButton.isEnabled = false
+        status.stringValue = "正在请求麦克风和语音权限…"
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                try await self.speechCapture.start()
+                self.speechButton.isEnabled = true
+                self.speechButton.title = "停止听写"
+                self.status.stringValue = "正在听写 · 再点一次停止"
+            } catch {
+                self.speechButton.isEnabled = true
+                self.speechButton.title = "听写"
+                self.status.stringValue = "语音输入不可用"
+                let alert = NSAlert()
+                alert.messageText = "无法开始听写"
+                alert.informativeText = "请检查系统设置中的麦克风和语音识别权限。"
+                alert.addButton(withTitle: "知道了")
+                alert.runModal()
+            }
+        }
+    }
+
+    @objc private func copyConfigurationPrompt() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(AgentConfigurationPrompt.text, forType: .string)
+        status.stringValue = "已复制联网配置提示词"
+    }
+
+    @objc private func showAgentSettings() {
+        let pathField = NSTextField(string: agentConfiguration.path)
+        pathField.placeholderString = "Codex CLI 绝对路径"
+        let guidanceField = NSTextField(string: agentConfiguration.additionalGuidance)
+        guidanceField.placeholderString = "附加指导（可选）"
+        let stack = NSStackView(views: [
+            NSTextField(labelWithString: "Codex CLI 路径"), pathField,
+            NSTextField(labelWithString: "附加指导"), guidanceField
+        ])
+        stack.orientation = .vertical
+        stack.spacing = 8
+        let alert = NSAlert()
+        alert.messageText = "Agent 设置"
+        alert.informativeText = "只保存当前用户的 CLI 路径和指导文本，不保存密钥。"
+        alert.accessoryView = stack
+        alert.addButton(withTitle: "保存")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let configuration = AgentConfiguration(kind: .codex, path: pathField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines), additionalGuidance: guidanceField.stringValue)
+        guard !configuration.path.isEmpty else { status.stringValue = "Agent 路径不能为空"; return }
+        do {
+            try agentConfigurationStore.save(configuration)
+            agentConfiguration = configuration
+            codexProvider = CodexAgentProvider(configuration: CodexAgentConfiguration(
+                executableURL: URL(fileURLWithPath: configuration.path),
+                additionalGuidance: configuration.additionalGuidance
+            ))
+            onlineMode = false
+            modeButton.title = "本地"
+            status.stringValue = "Agent 设置已保存"
+        } catch {
+            status.stringValue = "Agent 设置保存失败"
+        }
+    }
+
     @objc private func rewrite() {
         let value = input.string.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return }
-        currentInput = value; rewriteButton.isEnabled = false; status.stringValue = "正在整理…"
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = self?.engine.rewriteSynchronously(value)
-            DispatchQueue.main.async {
-                guard let self, let result else { return }
-                self.rewriteButton.isEnabled = true; self.status.stringValue = "本机模式 · 内容不会离开这台 Mac"
-                self.present(result, input: value)
+        currentInput = value; rewriteButton.isEnabled = false; status.stringValue = onlineMode ? "正在连接 Agent…" : "正在整理…"
+        let localEngine = engine
+        let provider = codexProvider
+        let useOnline = onlineMode
+        let context = AgentRequestContext(source: value, history: history)
+        Task { [weak self] in
+            do {
+                let result = useOnline
+                    ? try await provider.rewrite(input: value, context: context)
+                    : try await localEngine.rewrite(value)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.rewriteButton.isEnabled = true
+                    self.status.stringValue = useOnline ? "联网模式 · 改写完成" : "本机模式 · 内容不会离开这台 Mac"
+                    self.present(result, input: value)
+                }
+            } catch {
+                let fallback = localEngine.rewriteSynchronously(value)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.rewriteButton.isEnabled = true
+                    self.status.stringValue = "联网失败，已回退本地改写"
+                    self.present(fallback, input: value)
+                }
             }
         }
     }
 
     private func present(_ result: RewriteResult, input: String) {
+        currentInput = input
+        currentResult = result
         output.string = result.body
         emptyOutput.isHidden = true; copyButton.isEnabled = !result.body.isEmpty; restoreButton.isEnabled = true; refsButton.isEnabled = !result.references.isEmpty
-        history.insert(PromptHistoryItem(input: input, result: result), at: 0)
+        let item = PromptHistoryItem(input: input, result: result)
+        history.insert(item, at: 0)
         if history.count > 20 { history.removeLast() }
+        if let historyStore {
+            Task { try? await historyStore.append(input: input, result: result) }
+        }
         historyTable.reloadData()
     }
 
-    @objc private func clearInput() { input.string = ""; output.string = ""; emptyOutput.isHidden = false; currentInput = ""; restoreButton.isEnabled = false; copyButton.isEnabled = false; refsButton.isEnabled = false }
+    private func loadPersistedHistory() {
+        guard let historyStore else { return }
+        Task { [weak self, historyStore] in
+            let items = await historyStore.all()
+            DispatchQueue.main.async {
+                guard let self, !items.isEmpty else { return }
+                self.history = Array(items.prefix(20))
+                self.historyTable.reloadData()
+            }
+        }
+    }
+
+    private var filteredHistory: [PromptHistoryItem] {
+        let query = historySearch.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return history }
+        return history.filter { item in
+            item.input.localizedCaseInsensitiveContains(query) || item.result.body.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    @objc private func filterHistory() { historyTable.reloadData() }
+
+    @objc private func exportHistory() {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(history), let text = String(data: data, encoding: .utf8) else {
+            status.stringValue = "历史导出失败"
+            return
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        status.stringValue = "已复制历史 JSON"
+    }
+
+    @objc private func clearHistory() {
+        history.removeAll()
+        currentResult = nil
+        historyTable.reloadData()
+        if let historyStore {
+            Task { try? await historyStore.removeAll() }
+        }
+        status.stringValue = "历史已清空"
+    }
+
+    @objc private func clearInput() { input.string = ""; output.string = ""; emptyOutput.isHidden = false; currentInput = ""; currentResult = nil; restoreButton.isEnabled = false; copyButton.isEnabled = false; refsButton.isEnabled = false }
     @objc private func restoreInput() { input.string = currentInput; input.window?.makeFirstResponder(input) }
     @objc private func copyResult() { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(output.string, forType: .string); status.stringValue = "已复制结果" }
     @objc private func showReferences() {
-        guard let item = history.first else { return }
+        guard let result = currentResult, !result.references.isEmpty else { return }
         let alert = NSAlert(); alert.messageText = "本次使用的方法"
-        alert.informativeText = item.result.references.map { "\($0.title) · \($0.principle)\n\($0.application)" }.joined(separator: "\n\n")
+        alert.informativeText = result.references.map { "\($0.title) · \($0.principle)\n\($0.application)" }.joined(separator: "\n\n")
         alert.addButton(withTitle: "知道了"); alert.runModal()
     }
 
-    func textDidChange(_ notification: Notification) { if notification.object as? NSTextView === input { rewriteButton.isEnabled = !input.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
+    func textDidChange(_ notification: Notification) {
+        guard notification.object as? NSTextView === input else { return }
+        let value = input.string.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value != currentInput {
+            currentResult = nil
+            refsButton.isEnabled = false
+        }
+        rewriteButton.isEnabled = !value.isEmpty
+    }
+
+    func textView(_ textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        guard textView === input, commandSelector == #selector(NSResponder.insertNewline(_:)) else { return false }
+        rewrite()
+        return true
+    }
 }
 
 extension MainView: NSTableViewDataSource, NSTableViewDelegate {
-    func numberOfRows(in tableView: NSTableView) -> Int { history.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { filteredHistory.count }
+
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        let row = historyTable.selectedRow
+        guard row >= 0, row < filteredHistory.count else { return }
+        let item = filteredHistory[row]
+        currentInput = item.input
+        currentResult = item.result
+        input.string = item.input
+        output.string = item.result.body
+        emptyOutput.isHidden = true
+        rewriteButton.isEnabled = !item.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        restoreButton.isEnabled = true
+        copyButton.isEnabled = !item.result.body.isEmpty
+        refsButton.isEnabled = !item.result.references.isEmpty
+        status.stringValue = "已载入历史记录"
+    }
+
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let cell = NSTextField(labelWithString: history[row].input)
+        let cell = NSTextField(labelWithString: filteredHistory[row].input)
         cell.textColor = NSColor.white.withAlphaComponent(0.62); cell.font = .systemFont(ofSize: 12)
         return cell
     }

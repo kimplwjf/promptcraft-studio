@@ -1,5 +1,24 @@
+import Foundation
 import Testing
 @testable import PromptCore
+
+private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
+    let scriptURL = directory.appendingPathComponent("fake-codex.sh")
+    let escapedResponse = response.replacingOccurrences(of: "'", with: "'\\''")
+    let script = """
+    #!/bin/sh
+    output=""
+    previous=""
+    for argument in "$@"; do
+      if [ "$previous" = "--output-last-message" ]; then output="$argument"; fi
+      previous="$argument"
+    done
+    printf '%s' '\(escapedResponse)' > "$output"
+    """
+    try script.write(to: scriptURL, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
+    return scriptURL
+}
 
 @Test func performancePromptKeepsEvidence() async throws {
     let result = try await LocalRewriteEngine().rewrite("这个页面有点卡，帮我找找原因")
@@ -24,4 +43,187 @@ import Testing
     let result = try await LocalRewriteEngine().rewrite("帮我弄一下")
     #expect(result.disposition == .clarification)
     #expect(result.body.contains("具体处理什么"))
+}
+
+@Test func agentServiceAcceptsInjectedProvider() async throws {
+    struct StubProvider: AgentProvider {
+        func rewrite(input: String, context: AgentRequestContext) async throws -> RewriteResult {
+            RewriteResult(title: "stub", body: context.source, disposition: .rewritten)
+        }
+    }
+
+    let result = try await AgentRewriteService(provider: StubProvider()).rewrite("测试请求")
+    #expect(result.title == "stub")
+    #expect(result.body == "测试请求")
+}
+
+@Test func historyStorePersistsAndCapsItems() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let fileURL = directory.appendingPathComponent("history.json")
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    let store = try PromptHistoryStore(fileURL: fileURL, maximumItems: 2)
+    let engine = LocalRewriteEngine()
+    _ = try await store.append(input: "第一个请求", result: engine.rewrite("第一个请求"))
+    _ = try await store.append(input: "第二个请求", result: engine.rewrite("第二个请求"))
+    _ = try await store.append(input: "第三个请求", result: engine.rewrite("第三个请求"))
+
+    let saved = await store.all()
+    #expect(saved.count == 2)
+    #expect(saved.first?.input == "第三个请求")
+
+    let restored = try PromptHistoryStore(fileURL: fileURL, maximumItems: 2)
+    let loaded = await restored.all()
+    #expect(loaded.map { $0.input } == ["第三个请求", "第二个请求"])
+}
+
+@Test func historyStoreRejectsInvalidLimit() async throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    do {
+        _ = try PromptHistoryStore(fileURL: url, maximumItems: 0)
+        #expect(Bool(false))
+    } catch let error as HistoryStoreError {
+        #expect(error == .invalidMaximumItems)
+    }
+}
+
+@Test func processProviderReadsStandardOutputWithoutShell() async throws {
+    let provider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/bin/cat"), timeout: .seconds(2)))
+    let result = try await provider.rewrite(input: "保留这句话", context: .init(source: "保留这句话"))
+    #expect(result.body == "保留这句话")
+    #expect(result.disposition == .unchanged)
+}
+
+@Test func processProviderRejectsMissingExecutable() async throws {
+    let provider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/tmp/no-such-prompt-agent")))
+    do {
+        _ = try await provider.rewrite(input: "测试", context: .init(source: "测试"))
+        #expect(Bool(false))
+    } catch let error as ProcessAgentProviderError {
+        #expect(error == .missingExecutable)
+    }
+}
+
+@Test func processProviderRejectsNonZeroExit() async throws {
+    let provider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "exit 7"], timeout: .seconds(2)))
+    do {
+        _ = try await provider.rewrite(input: "测试", context: .init(source: "测试"))
+        #expect(Bool(false))
+    } catch let error as ProcessAgentProviderError {
+        #expect(error == .failed(exitCode: 7))
+    }
+}
+
+@Test func processProviderRejectsMalformedStructuredOutput() async throws {
+    let provider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/usr/bin/printf"), arguments: ["not-json"], timeout: .seconds(2), structuredOutput: true))
+    do {
+        _ = try await provider.rewrite(input: "测试", context: .init(source: "测试"))
+        #expect(Bool(false))
+    } catch let error as ProcessAgentProviderError {
+        #expect(error == .invalidOutput)
+    }
+}
+
+@Test func processProviderTimesOutAndStopsChild() async throws {
+    let provider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/bin/sleep"), arguments: ["2"], timeout: .milliseconds(50)))
+    do {
+        _ = try await provider.rewrite(input: "测试", context: .init(source: "测试"))
+        #expect(Bool(false))
+    } catch let error as ProcessAgentProviderError {
+        #expect(error == .timedOut)
+    }
+}
+
+@Test func processProviderCancellationReturnsPromptly() async throws {
+    let provider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/bin/sleep"), arguments: ["2"], timeout: .seconds(5)))
+    let startedAt = ContinuousClock.now
+    let task = Task {
+        try await provider.rewrite(input: "测试", context: .init(source: "测试"))
+    }
+
+    try await Task.sleep(for: .milliseconds(50))
+    task.cancel()
+
+    do {
+        _ = try await task.value
+        #expect(Bool(false))
+    } catch let error as ProcessAgentProviderError {
+        #expect(error == .cancelled)
+    }
+    #expect(ContinuousClock.now - startedAt < .seconds(1))
+}
+
+@Test func processProviderCancellationDoesNotStopAnotherRequest() async throws {
+    let provider = ProcessAgentProvider(configuration: .init(
+        executableURL: URL(fileURLWithPath: "/bin/sh"),
+        arguments: ["-c", "sleep 0.3; cat"],
+        timeout: .seconds(2)
+    ))
+    let first = Task {
+        try await provider.rewrite(input: "第一个请求", context: .init(source: "第一个请求"))
+    }
+    try await Task.sleep(for: .milliseconds(50))
+    let second = Task {
+        try await provider.rewrite(input: "第二个请求", context: .init(source: "第二个请求"))
+    }
+    try await Task.sleep(for: .milliseconds(50))
+    first.cancel()
+
+    do {
+        _ = try await first.value
+        #expect(Bool(false))
+    } catch let error as ProcessAgentProviderError {
+        #expect(error == .cancelled)
+    }
+    let result = try await second.value
+    #expect(result.body == "第二个请求")
+}
+
+@Test func codexProviderParsesStructuredResultAndReferences() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    let response = #"{"disposition":"rewritten","title":"性能排查","body":"请先测量页面响应时间，再定位真正瓶颈。","references":[{"id":"benchmark","excerpt":"测量页面响应时间","application":"建立可比较的基准"}]}"#
+    let executable = try makeFakeCodex(at: directory, response: response)
+    let provider = CodexAgentProvider(configuration: .init(executableURL: executable, timeout: .seconds(2)))
+
+    let result = try await provider.rewrite(input: "这个页面有点卡", context: .init(source: "这个页面有点卡"))
+
+    #expect(result.disposition == .rewritten)
+    #expect(result.title == "性能排查")
+    #expect(result.references.map(\.id) == ["benchmark"])
+}
+
+@Test func codexProviderRejectsCitationOutsideBody() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    let response = #"{"disposition":"rewritten","title":"性能排查","body":"请先定位真正瓶颈。","references":[{"id":"benchmark","excerpt":"正文中不存在","application":"建立可比较的基准"}]}"#
+    let executable = try makeFakeCodex(at: directory, response: response)
+    let provider = CodexAgentProvider(configuration: .init(executableURL: executable, timeout: .seconds(2)))
+
+    do {
+        _ = try await provider.rewrite(input: "这个页面有点卡", context: .init(source: "这个页面有点卡"))
+        #expect(Bool(false))
+    } catch let error as ProcessAgentProviderError {
+        #expect(error == .invalidOutput)
+    }
+}
+
+@Test func agentConfigurationStoreRoundTripsJSON() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let store = AgentConfigurationStore(fileURL: directory.appendingPathComponent("agent.json"))
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let configuration = AgentConfiguration(kind: .standard, path: "/usr/local/bin/agent", arguments: ["--stdin"], additionalGuidance: "保留数字")
+    try store.save(configuration)
+    #expect(try store.load() == configuration)
+}
+
+@Test func missingAgentConfigurationUsesSafeDefault() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("agent.json")
+    let loaded = try AgentConfigurationStore(fileURL: url).load()
+    #expect(loaded.kind == .codex)
+    #expect(loaded.arguments.isEmpty)
 }

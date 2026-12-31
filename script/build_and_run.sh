@@ -4,14 +4,25 @@ cd "$(dirname "$0")/.."
 APP_NAME="PromptCraft Studio"
 PRODUCT="PromptMythmaker"
 DIST="$PWD/dist"
-BUILD="$PWD/.build/release"
 APP="$DIST/$APP_NAME.app"
-mkdir -p "$PWD/.build/ModuleCache" "$PWD/.build/clang"
-export SWIFT_MODULECACHE_PATH="$PWD/.build/ModuleCache"
-export CLANG_MODULE_CACHE_PATH="$PWD/.build/clang"
+if [[ -n "${PROMPTCRAFT_SCRATCH_PATH:-}" ]]; then
+  SCRATCH="$PROMPTCRAFT_SCRATCH_PATH"
+  OWN_SCRATCH=0
+  mkdir -p "$SCRATCH"
+else
+  SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/promptcraft-studio-build.XXXXXX")"
+  OWN_SCRATCH=1
+fi
+cleanup() {
+  if [[ "$OWN_SCRATCH" -eq 1 ]]; then
+    rm -rf "$SCRATCH"
+  fi
+}
+trap cleanup EXIT
+BUILD="$SCRATCH/release"
 pkill -x "$PRODUCT" 2>/dev/null || true
-swift test
-swift build -c release
+swift test --scratch-path "$SCRATCH"
+swift build -c release --scratch-path "$SCRATCH"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BUILD/$PRODUCT" "$APP/Contents/MacOS/$PRODUCT"

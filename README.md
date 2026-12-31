@@ -2,7 +2,7 @@
 
 A clean-room native macOS starter for turning plain-language requests into clearer, executable AI prompts.
 
-This first release is intentionally local and deterministic. It provides a Swift/AppKit interface, a testable rewrite core, method references, recent in-memory history, copy/restore actions, and a provider boundary for a future Codex or other agent backend.
+This first release is intentionally local and deterministic by default. It provides a Swift/AppKit interface, a testable rewrite core, method references, persistent history, copy/restore actions, speech capture, and an optional provider boundary for Codex or another agent backend.
 
 ## Requirements
 
@@ -15,11 +15,13 @@ This first release is intentionally local and deterministic. It provides a Swift
 ./script/build_and_run.sh
 ```
 
-The script runs the Swift test suite, builds a release executable, creates and ad-hoc signs `dist/Prompt Mythmaker.app`, and prints its path. To also open the app and verify the process starts:
+The script runs the Swift test suite in a task-specific temporary scratch directory, builds a release executable, creates and ad-hoc signs `dist/PromptCraft Studio.app`, and prints its path. To retain a reusable SwiftPM cache, set `PROMPTCRAFT_SCRATCH_PATH` before running. To also open the app and verify the process starts:
 
 ```bash
 ./script/build_and_run.sh --verify
 ```
+
+For a distribution package, run `./script/package_release.sh`. It defaults to an ad-hoc signature. A Developer ID identity can be supplied through `PROMPTCRAFT_SIGNING_IDENTITY`. Notarization requires a preconfigured `notarytool` keychain profile through `PROMPTCRAFT_NOTARY_PROFILE` and `PROMPTCRAFT_NOTARIZE=1`.
 
 ## Architecture
 
@@ -27,7 +29,7 @@ The script runs the Swift test suite, builds a release executable, creates and a
 - `PromptMythmaker` contains the native AppKit window and user interactions.
 - `Tests/PromptCoreTests` covers the rewrite categories and clarification behavior.
 
-The current provider is offline by design. `AgentRewriteService` is the seam for a later CLI or API provider without coupling the UI to transport details.
+The default mode is offline. `AgentRewriteService` is the transport seam, and the app can optionally invoke Codex CLI through a structured stdin/stdout provider with timeout, cancellation, and local fallback behavior.
 
 ## Scope and provenance
 
@@ -35,7 +37,23 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 
 ## Roadmap
 
-- Persistent history and export
-- Configurable Codex/agent provider with cancellation and timeout handling
-- Keyboard shortcut and menu-bar quick capture
-- Accessibility pass and signed distribution packaging
+- Developer ID signing and notarized distribution
+- Broader accessibility and keyboard navigation coverage
+- Additional agent providers behind the same transport boundary
+
+## Upgrade status
+
+- [x] Offline rewrite core with method references
+- [x] Injectable Agent provider boundary
+- [x] Persistent history in Application Support
+- [x] Generic stdin/stdout Agent transport with cancellation and timeout
+- [x] Codex CLI provider with structured output validation and local fallback in the app
+- [x] macOS Mandarin speech capture service
+- [x] Speech capture button and permission guidance in the AppKit UI
+- [x] Provider configuration prompt export
+- [x] History search, clear, and clipboard export
+- [x] Menu-bar quick capture and app-local keyboard shortcuts
+- [x] Accessibility labels for editor, result, history, and action controls
+- [x] Return-to-rewrite keyboard flow from the original input editor
+- [x] Local ad-hoc signed app bundle with deep verification
+- [ ] Developer ID signing, notarization, and Gatekeeper acceptance

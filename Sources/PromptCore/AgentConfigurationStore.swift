@@ -1,0 +1,50 @@
+import Foundation
+
+public enum AgentKind: String, Codable, Sendable {
+    case codex
+    case standard
+}
+
+public struct AgentConfiguration: Codable, Equatable, Sendable {
+    public let kind: AgentKind
+    public let path: String
+    public let arguments: [String]
+    public let additionalGuidance: String
+
+    public init(kind: AgentKind = .codex, path: String = "/opt/homebrew/bin/codex", arguments: [String] = [], additionalGuidance: String = "") {
+        self.kind = kind
+        self.path = path
+        self.arguments = arguments
+        self.additionalGuidance = additionalGuidance
+    }
+}
+
+public struct AgentConfigurationStore: Sendable {
+    public let fileURL: URL
+
+    public init(fileURL: URL = AgentConfigurationStore.defaultFileURL()) {
+        self.fileURL = fileURL
+    }
+
+    public func load() throws -> AgentConfiguration {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return AgentConfiguration() }
+        let data = try Data(contentsOf: fileURL)
+        guard !data.isEmpty else { return AgentConfiguration() }
+        return try JSONDecoder().decode(AgentConfiguration.self, from: data)
+    }
+
+    public func save(_ configuration: AgentConfiguration) throws {
+        let directory = fileURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try encoder.encode(configuration)
+        try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUnlessOpen])
+    }
+
+    public static func defaultFileURL() -> URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        return base.appendingPathComponent("PromptCraft Studio/agent.json")
+    }
+}

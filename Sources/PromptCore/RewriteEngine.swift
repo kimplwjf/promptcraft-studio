@@ -117,15 +117,17 @@ public struct LocalRewriteEngine: PromptRewriter {
 }
 
 public actor AgentRewriteService: PromptRewriter {
-    private let local: LocalRewriteEngine
+    private let provider: any AgentProvider
+
+    public init(provider: any AgentProvider = OfflineAgentProvider()) {
+        self.provider = provider
+    }
 
     public init(local: LocalRewriteEngine = .init()) {
-        self.local = local
+        self.provider = OfflineAgentProvider(engine: local)
     }
 
     public func rewrite(_ input: String) async throws -> RewriteResult {
-        // The first release keeps the boundary ready for a CLI provider while guaranteeing
-        // a deterministic offline result. A future provider can be injected here.
-        try await local.rewrite(input)
+        try await provider.rewrite(input: input, context: AgentRequestContext(source: input))
     }
 }
