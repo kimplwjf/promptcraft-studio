@@ -129,6 +129,21 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     #expect(await restored.all().map(\.input) == ["输入 0", "输入 1"])
 }
 
+@Test func historyStoreRemovesOneItemAndPersists() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let fileURL = directory.appendingPathComponent("history.json")
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = try PromptHistoryStore(fileURL: fileURL, maximumItems: 3)
+    let first = try await store.append(input: "第一条", result: RewriteResult(title: "结果", body: "正文一", disposition: .rewritten))
+    _ = try await store.append(input: "第二条", result: RewriteResult(title: "结果", body: "正文二", disposition: .rewritten))
+
+    try await store.remove(id: first.id)
+
+    #expect(await store.all().map(\.input) == ["第二条"])
+    let restored = try PromptHistoryStore(fileURL: fileURL, maximumItems: 3)
+    #expect(await restored.all().map(\.input) == ["第二条"])
+}
+
 @Test func processProviderReadsStandardOutputWithoutShell() async throws {
     let provider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/bin/cat"), timeout: .seconds(2)))
     #expect(provider.isAvailable)

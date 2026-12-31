@@ -643,7 +643,7 @@ final class MainView: NSView, NSTextViewDelegate {
             if !history.isEmpty {
                 let alert = NSAlert()
                 alert.messageText = "替换当前历史记录？"
-                alert.informativeText = "导入会替换当前的历史记录，当前内容已经导出后再继续。"
+                alert.informativeText = "导入会替换当前的历史记录。如果还要保留当前记录，请先取消并导出。"
                 alert.addButton(withTitle: "继续导入")
                 alert.addButton(withTitle: "取消")
                 guard alert.runModal() == .alertFirstButtonReturn else { return }

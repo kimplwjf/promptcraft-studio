@@ -73,6 +73,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 - [x] Race-safe cancellation that ignores stale Agent results
 - [x] Race-safe history loading that merges current and persisted items
 - [x] Single-history deletion with confirmation
+- [x] Persisted single-history deletion regression coverage
 - [x] Persistent history in Application Support
 - [x] Generic stdin/stdout Agent transport with cancellation and timeout
 - [x] Codex CLI provider with structured output validation and local fallback in the app
