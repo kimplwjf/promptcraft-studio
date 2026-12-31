@@ -422,7 +422,19 @@ final class MainView: NSView, NSTextViewDelegate {
         }
         agentPathFieldDuringSettings = nil
         let kind: AgentKind = kindPopup.indexOfSelectedItem == 0 ? .codex : .standard
-        let arguments = argumentsField.stringValue.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let arguments: [String]
+        do {
+            arguments = try AgentArgumentParser.parse(argumentsField.stringValue)
+        } catch AgentArgumentParserError.unterminatedQuote {
+            status.stringValue = "固定参数引号未闭合"
+            return
+        } catch AgentArgumentParserError.danglingEscape {
+            status.stringValue = "固定参数末尾缺少转义内容"
+            return
+        } catch {
+            status.stringValue = "固定参数格式无效"
+            return
+        }
         let configuration = AgentConfiguration(kind: kind, path: pathField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines), arguments: arguments, additionalGuidance: guidanceField.stringValue)
         guard !configuration.path.isEmpty else { status.stringValue = "Agent 路径不能为空"; return }
         guard FileManager.default.isExecutableFile(atPath: configuration.path) else {

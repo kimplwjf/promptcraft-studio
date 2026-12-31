@@ -264,3 +264,17 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     #expect(loaded.arguments.isEmpty)
     #expect(!loaded.path.isEmpty)
 }
+
+@Test func agentArgumentParserPreservesQuotedArguments() throws {
+    let arguments = try AgentArgumentParser.parse(#"--profile "local profile" --message 'hello world' path\ with\ spaces"#)
+    #expect(arguments == ["--profile", "local profile", "--message", "hello world", "path with spaces"])
+}
+
+@Test func agentArgumentParserRejectsUnterminatedQuote() throws {
+    do {
+        _ = try AgentArgumentParser.parse(#"--profile "local"#)
+        #expect(Bool(false))
+    } catch let error as AgentArgumentParserError {
+        #expect(error == .unterminatedQuote)
+    }
+}

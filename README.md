@@ -37,7 +37,7 @@ Pushing a semver tag such as `v0.2.0` also creates a GitHub Release with the ZIP
 
 1. 直接输入原话，点击“改写提示词”或按 Return。默认本地模式不会发送内容。
 2. 在结果卡片中复制、保存 Markdown、查看方法参考，或从历史记录恢复原句和结果。
-3. 需要 Agent 时打开“设置”，选择 Codex CLI 或标准 stdin/stdout CLI，填写可执行路径和参数并保存。
+3. 需要 Agent 时打开“设置”，选择 Codex CLI 或标准 stdin/stdout CLI，填写可执行路径和参数并保存。参数支持单引号、双引号和反斜杠，不会通过 Shell 执行。
 4. 点击“本地”切换到“联网”。联网失败会回退到本地改写，正在执行的请求可以点击“取消”。
 5. 使用菜单栏的“从剪贴板改写”或 `Command-Shift-V` 快速处理剪贴板内容。
 
@@ -68,6 +68,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 - [x] Agent settings validate executable paths before saving
 - [x] Native file picker for selecting an Agent executable
 - [x] Actionable Agent failure feedback with local fallback
+- [x] Quoted Agent argument parsing without shell execution
 - [x] Persistent history in Application Support
 - [x] Generic stdin/stdout Agent transport with cancellation and timeout
 - [x] Codex CLI provider with structured output validation and local fallback in the app
