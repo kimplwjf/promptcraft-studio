@@ -37,6 +37,7 @@ final class MainView: NSView, NSTextViewDelegate {
     private var history: [PromptHistoryItem] = []
     private var currentInput = ""
     private var currentResult: RewriteResult?
+    private var rewriteTask: Task<Void, Never>?
 
     private let input = NSTextView()
     private let output = NSTextView()
@@ -362,34 +363,60 @@ final class MainView: NSView, NSTextViewDelegate {
     }
 
     @objc private func rewrite() {
+        if let rewriteTask {
+            rewriteTask.cancel()
+            rewriteButton.isEnabled = false
+            rewriteButton.title = "取消中…"
+            status.stringValue = "正在取消改写…"
+            return
+        }
         let value = input.string.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return }
-        currentInput = value; rewriteButton.isEnabled = false; status.stringValue = onlineMode ? "正在连接 Agent…" : "正在整理…"
+        currentInput = value; rewriteButton.isEnabled = true; rewriteButton.title = "取消"; status.stringValue = onlineMode ? "正在连接 Agent…" : "正在整理…"
         let localEngine = engine
         let provider = codexProvider
         let useOnline = onlineMode
         let context = AgentRequestContext(source: value, history: history)
-        Task { [weak self] in
+        rewriteTask = Task { [weak self] in
             do {
                 let result = useOnline
                     ? try await provider.rewrite(input: value, context: context)
                     : try await localEngine.rewrite(value)
+                if Task.isCancelled {
+                    DispatchQueue.main.async { [weak self] in self?.finishCancelledRewrite() }
+                    return
+                }
                 DispatchQueue.main.async {
                     guard let self else { return }
+                    self.rewriteTask = nil
                     self.rewriteButton.isEnabled = true
+                    self.rewriteButton.title = "改写提示词"
                     self.status.stringValue = useOnline ? "联网模式 · 改写完成" : "本机模式 · 内容不会离开这台 Mac"
                     self.present(result, input: value)
                 }
             } catch {
+                if Task.isCancelled || (error as? ProcessAgentProviderError) == .cancelled {
+                    DispatchQueue.main.async { [weak self] in self?.finishCancelledRewrite() }
+                    return
+                }
                 let fallback = localEngine.rewriteSynchronously(value)
                 DispatchQueue.main.async {
                     guard let self else { return }
+                    self.rewriteTask = nil
                     self.rewriteButton.isEnabled = true
+                    self.rewriteButton.title = "改写提示词"
                     self.status.stringValue = "联网失败，已回退本地改写"
                     self.present(fallback, input: value)
                 }
             }
         }
+    }
+
+    private func finishCancelledRewrite() {
+        rewriteTask = nil
+        rewriteButton.isEnabled = true
+        rewriteButton.title = "改写提示词"
+        status.stringValue = "已取消改写"
     }
 
     private func present(_ result: RewriteResult, input: String) {

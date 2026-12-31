@@ -53,6 +53,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 - [x] Provider configuration prompt export
 - [x] History search, clear, and JSON file export
 - [x] History JSON import with replacement confirmation and retention cap
+- [x] Cancellable in-flight rewrite requests from the main action button
 - [x] Menu-bar quick capture and app-local keyboard shortcuts
 - [x] Accessibility labels for editor, result, history, and action controls
 - [x] Return-to-rewrite keyboard flow from the original input editor
