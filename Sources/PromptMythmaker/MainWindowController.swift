@@ -39,6 +39,7 @@ final class MainView: NSView, NSTextViewDelegate {
     private var currentInput = ""
     private var currentResult: RewriteResult?
     private var rewriteTask: Task<Void, Never>?
+    private weak var agentPathFieldDuringSettings: NSTextField?
     private var historySaveToken = UUID()
     private let historyDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -387,6 +388,13 @@ final class MainView: NSView, NSTextViewDelegate {
     @objc private func showAgentSettings() {
         let pathField = NSTextField(string: agentConfiguration.path)
         pathField.placeholderString = "Agent CLI 绝对路径"
+        agentPathFieldDuringSettings = pathField
+        let choosePathButton = NSButton(title: "选择…", target: self, action: #selector(chooseAgentPath))
+        styleButton(choosePathButton, secondary: true)
+        pathField.setAccessibilityLabel("Agent CLI 路径")
+        choosePathButton.setAccessibilityLabel("选择 Agent CLI 文件")
+        let pathRow = NSStackView(views: [pathField, choosePathButton])
+        pathRow.spacing = 8
         let kindPopup = NSPopUpButton(frame: .zero, pullsDown: false)
         kindPopup.addItems(withTitles: ["Codex CLI", "标准 stdin/stdout CLI"])
         kindPopup.selectItem(at: agentConfiguration.kind == .codex ? 0 : 1)
@@ -396,7 +404,7 @@ final class MainView: NSView, NSTextViewDelegate {
         guidanceField.placeholderString = "附加指导（可选）"
         let stack = NSStackView(views: [
             NSTextField(labelWithString: "Agent 类型"), kindPopup,
-            NSTextField(labelWithString: "Agent CLI 路径"), pathField,
+            NSTextField(labelWithString: "Agent CLI 路径"), pathRow,
             NSTextField(labelWithString: "固定参数"), argumentsField,
             NSTextField(labelWithString: "附加指导"), guidanceField
         ])
@@ -408,7 +416,11 @@ final class MainView: NSView, NSTextViewDelegate {
         alert.accessoryView = stack
         alert.addButton(withTitle: "保存")
         alert.addButton(withTitle: "取消")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard alert.runModal() == .alertFirstButtonReturn else {
+            agentPathFieldDuringSettings = nil
+            return
+        }
+        agentPathFieldDuringSettings = nil
         let kind: AgentKind = kindPopup.indexOfSelectedItem == 0 ? .codex : .standard
         let arguments = argumentsField.stringValue.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         let configuration = AgentConfiguration(kind: kind, path: pathField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines), arguments: arguments, additionalGuidance: guidanceField.stringValue)
@@ -427,6 +439,23 @@ final class MainView: NSView, NSTextViewDelegate {
         } catch {
             status.stringValue = "Agent 设置保存失败"
         }
+    }
+
+    @objc private func chooseAgentPath() {
+        guard let pathField = agentPathFieldDuringSettings else { return }
+        let panel = NSOpenPanel()
+        panel.title = "选择 Agent CLI"
+        panel.message = "请选择一个可执行的 Agent 文件"
+        panel.prompt = "选择"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard FileManager.default.isExecutableFile(atPath: url.path) else {
+            status.stringValue = "所选文件不可执行"
+            return
+        }
+        pathField.stringValue = url.path
     }
 
     @objc private func rewrite() {
