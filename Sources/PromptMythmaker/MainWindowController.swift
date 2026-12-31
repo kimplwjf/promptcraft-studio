@@ -501,10 +501,28 @@ final class MainView: NSView, NSTextViewDelegate {
                     self.rewriteTask = nil
                     self.rewriteButton.isEnabled = true
                     self.rewriteButton.title = "改写提示词"
-                    self.status.stringValue = "联网失败，已回退本地改写"
+                    self.status.stringValue = "联网失败（\(self.agentFailureDescription(error))），已回退本地改写"
                     self.present(fallback, input: value)
                 }
             }
+        }
+    }
+
+    private func agentFailureDescription(_ error: Error) -> String {
+        guard let providerError = error as? ProcessAgentProviderError else { return "未知错误" }
+        switch providerError {
+        case .invalidInput:
+            return "输入无效"
+        case .missingExecutable:
+            return "未找到可执行文件，请检查设置"
+        case .timedOut:
+            return "请求超时"
+        case .cancelled:
+            return "请求已取消"
+        case let .failed(exitCode):
+            return exitCode >= 0 ? "Agent 退出码 (exitCode)" : "Agent 启动失败"
+        case .invalidOutput:
+            return "Agent 返回格式无效"
         }
     }
 

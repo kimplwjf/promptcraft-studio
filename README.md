@@ -67,6 +67,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 - [x] Automatic Codex path discovery for common Homebrew locations
 - [x] Agent settings validate executable paths before saving
 - [x] Native file picker for selecting an Agent executable
+- [x] Actionable Agent failure feedback with local fallback
 - [x] Persistent history in Application Support
 - [x] Generic stdin/stdout Agent transport with cancellation and timeout
 - [x] Codex CLI provider with structured output validation and local fallback in the app
