@@ -22,3 +22,15 @@ jobs:
 
       - name: Build release
         run: swift build -c release --scratch-path "$RUNNER_TEMP/promptcraft-release"
+
+      - name: Package macOS archive
+        run: ./script/package_release.sh
+
+      - name: Upload macOS archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: promptcraft-studio-macos
+          path: |
+            dist/PromptCraft-Studio-macos.zip
+            dist/PromptCraft-Studio-macos.zip.sha256
+          if-no-files-found: error

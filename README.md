@@ -23,6 +23,8 @@ The script runs the Swift test suite in a task-specific temporary scratch direct
 
 For a distribution package, run `./script/package_release.sh`. It defaults to an ad-hoc signature and creates `dist/PromptCraft-Studio-macos.zip` with a matching SHA-256 file. A Developer ID identity can be supplied through `PROMPTCRAFT_SIGNING_IDENTITY`. Notarization requires a preconfigured `notarytool` keychain profile through `PROMPTCRAFT_NOTARY_PROFILE` and `PROMPTCRAFT_NOTARIZE=1`.
 
+The public GitHub Actions workflow also uploads the ZIP and checksum as a build artifact for each `main` build.
+
 ## Architecture
 
 - `PromptCore` contains the platform-independent rewrite models, references, local rewrite engine, and provider boundary.
