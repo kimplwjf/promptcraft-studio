@@ -45,6 +45,22 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     #expect(result.body.contains("具体处理什么"))
 }
 
+@Test func localRewriteCoversDesignResearchAndWritingSignals() async throws {
+    let engine = LocalRewriteEngine()
+
+    let design = try await engine.rewrite("这个页面的按钮和布局需要优化")
+    #expect(design.title == "优化视觉层级")
+    #expect(design.references.contains(.reframe))
+
+    let research = try await engine.rewrite("请核实这份调研的来源和证据")
+    #expect(research.title == "提炼可核实结论")
+    #expect(research.references.contains(.sharpen))
+
+    let writing = try await engine.rewrite("帮我润色这封邮件")
+    #expect(writing.title == "打磨表达")
+    #expect(writing.references.contains(.raw))
+}
+
 @Test func planningPromptDefinesScopeAndAcceptance() async throws {
     let result = try await LocalRewriteEngine().rewrite("帮我开发一个带搜索的历史记录功能")
     #expect(result.title == "拆清需求边界")
@@ -300,4 +316,18 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
     } catch let error as AgentArgumentParserError {
         #expect(error == .unterminatedQuote)
     }
+}
+
+@Test func agentArgumentParserRejectsDanglingEscape() throws {
+    do {
+        _ = try AgentArgumentParser.parse("--profile local\\")
+        #expect(Bool(false))
+    } catch let error as AgentArgumentParserError {
+        #expect(error == .danglingEscape)
+    }
+}
+
+@Test func agentArgumentParserKeepsEmptyQuotedArgument() throws {
+    let arguments = try AgentArgumentParser.parse(#"--empty "" --single ''"#)
+    #expect(arguments == ["--empty", "", "--single", ""])
 }
