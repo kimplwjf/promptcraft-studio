@@ -106,6 +106,7 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
 
 @Test func processProviderReadsStandardOutputWithoutShell() async throws {
     let provider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/bin/cat"), timeout: .seconds(2)))
+    #expect(provider.isAvailable)
     let result = try await provider.rewrite(input: "保留这句话", context: .init(source: "保留这句话"))
     #expect(result.body == "保留这句话")
     #expect(result.disposition == .unchanged)
@@ -113,6 +114,7 @@ private func makeFakeCodex(at directory: URL, response: String) throws -> URL {
 
 @Test func processProviderRejectsMissingExecutable() async throws {
     let provider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/tmp/no-such-prompt-agent")))
+    #expect(!provider.isAvailable)
     do {
         _ = try await provider.rewrite(input: "测试", context: .init(source: "测试"))
         #expect(Bool(false))

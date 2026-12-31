@@ -29,6 +29,7 @@ final class MainView: NSView, NSTextViewDelegate {
     weak var windowController: MainWindowController?
     private let engine = LocalRewriteEngine()
     private var codexProvider = CodexAgentProvider()
+    private var standardProvider = ProcessAgentProvider(configuration: .init(executableURL: URL(fileURLWithPath: "/usr/local/bin/agent")))
     private var agentConfiguration = AgentConfiguration()
     private let agentConfigurationStore = AgentConfigurationStore()
     private let speechCapture = SpeechCapture()
@@ -79,10 +80,7 @@ final class MainView: NSView, NSTextViewDelegate {
         historyStore = try? PromptHistoryStore()
         if let savedConfiguration = try? agentConfigurationStore.load() {
             agentConfiguration = savedConfiguration
-            codexProvider = CodexAgentProvider(configuration: CodexAgentConfiguration(
-                executableURL: URL(fileURLWithPath: savedConfiguration.path),
-                additionalGuidance: savedConfiguration.additionalGuidance
-            ))
+            applyAgentConfiguration(savedConfiguration)
         }
         speechCapture.onTranscript = { [weak self] transcript in
             guard let self else { return }
@@ -287,11 +285,37 @@ final class MainView: NSView, NSTextViewDelegate {
         if rewriteImmediately, !currentInput.isEmpty { rewrite() }
     }
 
+    private var activeAgentIsAvailable: Bool {
+        switch agentConfiguration.kind {
+        case .codex: return codexProvider.isAvailable
+        case .standard: return standardProvider.isAvailable
+        }
+    }
+
+    private var activeAgentProvider: any AgentProvider {
+        switch agentConfiguration.kind {
+        case .codex: return codexProvider
+        case .standard: return standardProvider
+        }
+    }
+
+    private func applyAgentConfiguration(_ configuration: AgentConfiguration) {
+        codexProvider = CodexAgentProvider(configuration: CodexAgentConfiguration(
+            executableURL: URL(fileURLWithPath: configuration.path),
+            additionalGuidance: configuration.additionalGuidance
+        ))
+        standardProvider = ProcessAgentProvider(configuration: ProcessAgentProviderConfiguration(
+            executableURL: URL(fileURLWithPath: configuration.path),
+            arguments: configuration.arguments,
+            structuredOutput: false
+        ))
+    }
+
     @objc private func toggleMode() {
-        guard codexProvider.isAvailable else {
+        guard activeAgentIsAvailable else {
             let alert = NSAlert()
-            alert.messageText = "未找到 Codex CLI"
-            alert.informativeText = "请先在本机安装并登录 Codex CLI。当前仍使用本地改写。"
+            alert.messageText = "未找到 Agent CLI"
+            alert.informativeText = "请先在设置中配置可执行的 Agent CLI。当前仍使用本地改写。"
             alert.addButton(withTitle: "知道了")
             alert.runModal()
             return
@@ -338,11 +362,18 @@ final class MainView: NSView, NSTextViewDelegate {
 
     @objc private func showAgentSettings() {
         let pathField = NSTextField(string: agentConfiguration.path)
-        pathField.placeholderString = "Codex CLI 绝对路径"
+        pathField.placeholderString = "Agent CLI 绝对路径"
+        let kindPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+        kindPopup.addItems(withTitles: ["Codex CLI", "标准 stdin/stdout CLI"])
+        kindPopup.selectItem(at: agentConfiguration.kind == .codex ? 0 : 1)
+        let argumentsField = NSTextField(string: agentConfiguration.arguments.joined(separator: " "))
+        argumentsField.placeholderString = "固定参数（可选，用空格分隔）"
         let guidanceField = NSTextField(string: agentConfiguration.additionalGuidance)
         guidanceField.placeholderString = "附加指导（可选）"
         let stack = NSStackView(views: [
-            NSTextField(labelWithString: "Codex CLI 路径"), pathField,
+            NSTextField(labelWithString: "Agent 类型"), kindPopup,
+            NSTextField(labelWithString: "Agent CLI 路径"), pathField,
+            NSTextField(labelWithString: "固定参数"), argumentsField,
             NSTextField(labelWithString: "附加指导"), guidanceField
         ])
         stack.orientation = .vertical
@@ -354,15 +385,14 @@ final class MainView: NSView, NSTextViewDelegate {
         alert.addButton(withTitle: "保存")
         alert.addButton(withTitle: "取消")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let configuration = AgentConfiguration(kind: .codex, path: pathField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines), additionalGuidance: guidanceField.stringValue)
+        let kind: AgentKind = kindPopup.indexOfSelectedItem == 0 ? .codex : .standard
+        let arguments = argumentsField.stringValue.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let configuration = AgentConfiguration(kind: kind, path: pathField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines), arguments: arguments, additionalGuidance: guidanceField.stringValue)
         guard !configuration.path.isEmpty else { status.stringValue = "Agent 路径不能为空"; return }
         do {
             try agentConfigurationStore.save(configuration)
             agentConfiguration = configuration
-            codexProvider = CodexAgentProvider(configuration: CodexAgentConfiguration(
-                executableURL: URL(fileURLWithPath: configuration.path),
-                additionalGuidance: configuration.additionalGuidance
-            ))
+            applyAgentConfiguration(configuration)
             onlineMode = false
             modeButton.title = "本地"
             status.stringValue = "Agent 设置已保存"
@@ -383,7 +413,7 @@ final class MainView: NSView, NSTextViewDelegate {
         guard !value.isEmpty else { return }
         currentInput = value; rewriteButton.isEnabled = true; rewriteButton.title = "取消"; status.stringValue = onlineMode ? "正在连接 Agent…" : "正在整理…"
         let localEngine = engine
-        let provider = codexProvider
+        let provider = activeAgentProvider
         let useOnline = onlineMode
         let context = AgentRequestContext(source: value, history: history)
         rewriteTask = Task { [weak self] in

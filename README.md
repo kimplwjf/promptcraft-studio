@@ -33,7 +33,7 @@ The public GitHub Actions workflow also uploads the ZIP and checksum as a build 
 - `PromptMythmaker` contains the native AppKit window and user interactions.
 - `Tests/PromptCoreTests` covers the rewrite categories and clarification behavior.
 
-The default mode is offline. `AgentRewriteService` is the transport seam, and the app can optionally invoke Codex CLI through a structured stdin/stdout provider with timeout, cancellation, and local fallback behavior.
+The default mode is offline. `AgentRewriteService` is the transport seam, and the app can optionally invoke Codex CLI or a standard stdin/stdout Agent through the native settings UI. Both paths have timeout, cancellation, and local fallback behavior.
 
 ## Scope and provenance
 
@@ -49,6 +49,7 @@ This project is a clean-room implementation inspired by the prompt-rewriting wor
 
 - [x] Offline rewrite core with method references
 - [x] Injectable Agent provider boundary
+- [x] Codex and standard stdin/stdout Agent selection in the native settings UI
 - [x] Persistent history in Application Support
 - [x] Generic stdin/stdout Agent transport with cancellation and timeout
 - [x] Codex CLI provider with structured output validation and local fallback in the app

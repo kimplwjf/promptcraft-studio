@@ -93,10 +93,14 @@ public final class ProcessAgentProvider: AgentProvider, @unchecked Sendable {
         self.configuration = configuration
     }
 
+    public var isAvailable: Bool {
+        FileManager.default.isExecutableFile(atPath: configuration.executableURL.path)
+    }
+
     public func rewrite(input: String, context: AgentRequestContext) async throws -> RewriteResult {
         let source = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !source.isEmpty else { throw ProcessAgentProviderError.invalidInput }
-        guard FileManager.default.isExecutableFile(atPath: configuration.executableURL.path) else {
+        guard isAvailable else {
             throw ProcessAgentProviderError.missingExecutable
         }
 
