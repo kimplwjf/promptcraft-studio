@@ -44,6 +44,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleShortVersionString</key><string>$VERSION</string>
 <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSMicrophoneUsageDescription</key><string>PromptCraft Studio 使用麦克风把你的口述需求转换为文字。</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>PromptCraft Studio 使用语音识别把你的口述需求转换为文字。</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
 PLIST
