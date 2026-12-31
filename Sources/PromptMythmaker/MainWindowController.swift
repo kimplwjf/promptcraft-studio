@@ -38,6 +38,12 @@ final class MainView: NSView, NSTextViewDelegate {
     private var currentInput = ""
     private var currentResult: RewriteResult?
     private var rewriteTask: Task<Void, Never>?
+    private let historyDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "MM-dd HH:mm"
+        return formatter
+    }()
 
     private let input = NSTextView()
     private let output = NSTextView()
@@ -210,6 +216,8 @@ final class MainView: NSView, NSTextViewDelegate {
         historyTable.dataSource = self
         historyTable.setAccessibilityLabel("最近改写历史")
         historyTable.setAccessibilityHelp("选择一条历史记录查看原话")
+        historyTable.rowHeight = 42
+        historyTable.intercellSpacing = NSSize(width: 0, height: 4)
         historyTable.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("history")))
         historyScroll.documentView = historyTable
         historyScroll.hasVerticalScroller = true
@@ -605,8 +613,29 @@ extension MainView: NSTableViewDataSource, NSTableViewDelegate {
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let cell = NSTextField(labelWithString: filteredHistory[row].input)
-        cell.textColor = NSColor.white.withAlphaComponent(0.62); cell.font = .systemFont(ofSize: 12)
+        let item = filteredHistory[row]
+        let cell = NSTableCellView()
+        let primary = NSTextField(labelWithString: item.input)
+        primary.textColor = NSColor.white.withAlphaComponent(0.82)
+        primary.font = .systemFont(ofSize: 12, weight: .medium)
+        primary.lineBreakMode = .byTruncatingTail
+        let secondary = NSTextField(labelWithString: "\(item.result.title) · \(historyDateFormatter.string(from: item.createdAt))")
+        secondary.textColor = NSColor.white.withAlphaComponent(0.42)
+        secondary.font = .systemFont(ofSize: 10)
+        secondary.lineBreakMode = .byTruncatingTail
+        let stack = NSStackView(views: [primary, secondary])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 2
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        cell.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 6),
+            stack.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -6),
+            stack.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
+        ])
+        cell.textField = primary
+        cell.toolTip = item.input
         return cell
     }
 }
