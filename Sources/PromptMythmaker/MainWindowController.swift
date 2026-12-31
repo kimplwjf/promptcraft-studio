@@ -254,6 +254,9 @@ final class MainView: NSView, NSTextViewDelegate {
         restoreButton.isEnabled = false; saveResultButton.isEnabled = false; copyButton.isEnabled = false; refsButton.isEnabled = false; deleteHistoryButton.isEnabled = false
         configureAccessibility()
         configureKeyboardNavigation()
+        if agentConfigurationWarning == nil, !activeAgentIsAvailable {
+            status.stringValue = "本机模式 · 未找到 \(activeAgentName)，可在设置中配置"
+        }
     }
 
     override func viewDidMoveToWindow() {
